@@ -70,6 +70,13 @@ zugehörigen Dokument begründet.
    inkrementell in SQLite; das Save-Modell von `NSDocument` arbeitet dagegen.
    Crash-Recovery kommt stattdessen aus dem SQLite-WAL.
    → [02](docs/02-domaenenmodell.md#26-persistenzarchitektur-kein-nsdocument)
+5. **Das Zusammenführen zweier Tagging-Stände rückt aus Phase 6 in Phase 1.**
+   Mehrere Trainer taggen dasselbe Spiel. Die Grabsteine, ohne die gelöschte
+   Instances bei jedem Merge zurückkehren, lassen sich nachträglich nicht mehr
+   herstellen. → [02](docs/02-domaenenmodell.md#29-zusammenführen-zweier-tagging-stände)
+6. **Keine Kaderverwaltung.** Spielerinnen werden als freier Label-Text
+   erfasst, abgesichert durch eine Vorschlagsliste gegen Tippfehler-Dubletten.
+   → [07](docs/07-offene-entscheidungen.md)
 
 ## Nicht geprüft
 

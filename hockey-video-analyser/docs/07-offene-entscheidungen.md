@@ -1,173 +1,153 @@
-# 07 — Offene Entscheidungen
+# 07 — Entscheidungen und offene Punkte
 
-Reihenfolge nach Dringlichkeit, nicht nach der Nummerierung im Brief. Zu jedem
-Punkt steht, was passiert, wenn er unbeantwortet bleibt — die Arbeit hängt an
-keinem davon fest, aber einige machen später Umbau nötig.
+Stand 13.09.2026. Der erste Teil ist entschieden und in die übrigen Dokumente
+eingearbeitet; der zweite Teil ist offen, blockiert aber nichts.
 
 ---
 
-## 1. Videoquelle im Verein — technisch der folgenreichste Punkt
+# Entschieden
+
+## 1. Videoquelle: gemischt
 
 *(§11 des Briefs, vierter Spiegelstrich)*
 
-Woher kommt das Material? Handy, feste Kamera, oder ein Vereinssystem wie Veo,
-Spiideo oder Staige?
+Mal Handy, mal feste Kamera, mal Vereinssystem — je nach Spiel. Damit muss die
+Video-Engine den ungünstigsten Fall annehmen. In S2 kommt deshalb alles:
 
-Daran hängt mehr als der Brief vermuten lässt:
+- **VFR-Erkennung** in zwei Stufen und eine Warnung beim Import.
+- **Remux-Angebot** auf konstante Framerate über eine `AVMutableVideoComposition`.
+  Nicht automatisch, aber bequem erreichbar.
+- **Rückwärts-Fallback** über getriebene Frame-Seeks, weil `canPlayReverse` bei
+  H.264 in MP4 meist `false` ist.
+- **Zweistufiger Seek** für das Scrubben: erst grob mit Toleranz, dann exakt
+  nachziehen. Beim Trimmen bleibt es ausnahmslos bei Null-Toleranz.
 
-- **Variable Framerate.** Bei Handyaufnahmen der Normalfall, bei
-  Kamerasystemen selten. Ist es der Normalfall, muss der Remux-Weg aus
-  [03](03-video-engine.md#remux-auf-konstante-framerate) bequem und schnell sein
-  statt ein Warnhinweis mit Notausgang.
-- **GOP-Länge und damit die Seek-Dauer.** Das 150-ms-Budget aus §9 ist bei langer
-  GOP nicht einzuhalten, egal wie gut der Code ist. Bei einem Vereinssystem, das
-  für Streaming kodiert, sind GOPs von 250 Frames üblich. Dann braucht Phase 1
-  entweder den zweistufigen Seek oder eine Proxy-Erzeugung — beides Arbeit, die
-  jetzt eingeplant werden kann oder später eingeschoben werden muss.
-- **Rückwärtswiedergabe.** `canPlayReverse` ist bei H.264 in MP4 meist `false`.
-  Bei ProRes oder DNx wäre es kein Thema.
+Das kostet gegenüber gutmütigem Material etwa eine Woche. Der sichere Weg ist
+er trotzdem, denn die Alternative wäre, die Engine beim ersten Handyvideo
+nachzurüsten — mitten in der Saison.
 
-**Ohne Antwort:** Es wird defensiv gebaut — VFR-Erkennung, Remux-Angebot,
-Rückwärts-Fallback, zweistufiger Seek. Das ist der sichere Weg und kostet
-schätzungsweise eine Woche, die bei gutmütigem Material nicht nötig gewesen wäre.
+**Was das nicht ersetzt:** eine echte Datei zum Messen. Das 150-ms-Seek-Budget
+aus §9 hängt an der GOP-Länge der Quelle, und ob es gehalten wird, sagt erst der
+Test in S2 mit echtem Material. Bei Bedarf kommt eine Proxy-Erzeugung dazu.
 
-Hilfreich wäre schlicht eine echte Videodatei aus dem Verein. Daraus lässt sich
-alles oben genannte in zehn Minuten ablesen.
+## 2. XML-Referenzdatei: nicht verfügbar
 
----
+Kein Zugang zu Nacsport, MyVideoAnalyser, SportsCode oder Hudl. Damit entfällt
+S9b vorerst. Der Parser bleibt tolerant gegen die Schnittmenge aus
+[05](05-xml-interop.md) und ist durch die zwölf Regeltests abgesichert. Der
+Austausch mit Fremdwerkzeugen ist damit **ungeprüft**, und das gehört so in die
+Freigabemeldung an die Nutzerinnen, nicht ins Kleingedruckte.
 
-## 2. Referenzdatei für XML
+Taucht später doch eine Datei auf, ist der Parser problemlos nachzuziehen.
 
-Ein echter Export aus Nacsport, SportsCode oder Hudl. Ohne den bleibt S9b im
-[Umsetzungsplan](06-umsetzungsplan.md) blockiert und der XML-Teil von Phase 1
-unverifiziert.
+## 3. Dashboard-Anbindung: generisches JSON
 
-**Ohne Antwort:** Parser tolerant gegen die Schnittmenge, zwölf Regeltests, und
-ein ehrlicher Hinweis in der Freigabemeldung, dass der Austausch mit
-Fremdwerkzeugen nicht geprüft ist.
+Kein Zugriff auf das Supabase-Schema. Der Export liefert Video, Start, Ende,
+Code, Labels und Notiz in einer naheliegenden Struktur; das Dashboard bekommt
+beim Import einen Anpassungsschritt.
 
----
+Beibehalten wird trotzdem `VideoSource.externalID: String?`, leer. Eine Zeile,
+und sie erspart eine Schemamigration, falls die Kopplung später doch kommt.
 
-## 3. Verhältnis zum DSC99-Dashboard
+Direktes Schreiben gegen Supabase oder YouTube-Upload aus der App: **nein**.
+Zugangsdaten in einer Desktop-App und eine harte Abhängigkeit vom
+Dashboard-Schema wären ein schlechter Tausch gegen einen gesparten Klick.
 
-*(§11, dritter Spiegelstrich)*
+## 4. Mehrbenutzer: ja, über Dateiaustausch
 
-Der Brief nennt einen JSON-Export "genau das Schema, das dort schon in Supabase
-liegt". Dieses Schema liegt hier nicht vor.
+*(§11, erster Spiegelstrich — und die folgenreichste Änderung gegenüber dem Brief)*
 
-Für Phase 2 ist das eine reine Exportfrage. Für **Phase 1** ist es keine reine
-Exportfrage, und deshalb steht der Punkt hier: Wenn die Video-IDs des Dashboards
-später mit den Videos der App zusammenpassen sollen, braucht `VideoSource` ein
-Feld für die externe ID. Nachträglich ist das eine Schemamigration plus ein
-manueller Zuordnungsschritt für alle bestehenden Projekte.
+Mehrere Trainer taggen dasselbe Spiel, jeder in seiner eigenen Kopie, und die
+Stände werden über den Austausch der `.hva`-Dateien zusammengeführt. Kein
+gemeinsames Netzlaufwerk: SQLite über SMB oder einen Cloud-Ordner ist eine
+bekannte Quelle stiller Datenbankkorruption.
 
-**Empfehlung:** `VideoSource.externalID: String?` jetzt mit anlegen, leer lassen.
-Kosten: eine Zeile. Ersparnis, falls es gebraucht wird: eine Migration und viel
-Handarbeit.
+Damit rückt der Merge aus Phase 6 nach vorn. Das Schema trägt ihn ab S3, die
+Bedienoberfläche kommt als S11 und verlängert Phase 1 um drei bis vier Tage.
+Regeln in [02, Abschnitt 2.9](02-domaenenmodell.md#29-zusammenführen-zweier-tagging-stände).
 
-Zweite Frage, die davon abhängt: Exportiert die App nur JSON, oder schreibt sie
-direkt gegen Supabase und lädt Clips nach YouTube? Direktes Schreiben bedeutet
-Zugangsdaten in einer Desktop-App, Netzwerk-Fehlerbehandlung und eine
-Abhängigkeit vom Dashboard-Schema. **Empfehlung: JSON-Export.** Das Dashboard
-importiert. Die Trennung hält beide Seiten unabhängig änderbar.
+Der Punkt, der die Vorverlegung erzwingt, sind die **Grabsteine**: Ohne sie
+kommt eine gelöschte Instance bei jedem Merge zurück, und nachträglich lässt
+sich das nicht mehr herstellen — für Objekte, die vor der Einführung gelöscht
+wurden, gibt es keinen Beleg mehr.
 
----
+## 5. Keine Kaderverwaltung
 
-## 4. App Store später?
+Spielerinnen werden als freier Label-Text erfasst. Kein `Athlete`-Typ, kein
+Kaderfenster, kein CSV-Import.
 
-Der Brief legt Developer ID plus DMG fest und begründet es mit dem Dateizugriff.
-Das ist richtig und der Plan folgt dem. Die Frage ist nur, ob der App Store
-dauerhaft ausgeschlossen ist.
+Die Folge, die dabei mitgekauft wird: `Nr. 7` und `Nr.7` sind zwei Labels und
+zerfallen in der Auswertung zu zwei Kategorien. Gegenmittel sind eine
+Vorschlagsliste bei der Label-Eingabe und ein nachträgliches
+„Labels zusammenführen…" in der Instance-Liste. Zusammen etwa ein Tag Arbeit,
+siehe [04](04-ui.md#freitext-labels-und-die-vorschlagsliste).
 
-Falls nicht, sollte der Videozugriff von Beginn an über *security-scoped*
-Bookmarks laufen. Das ist etwas umständlicher (`startAccessingSecurityScopedResource`
-/ `stopAccessing…` sauber paaren, sonst leckt das Prozess-Handles), aber es
-nachträglich einzuziehen bedeutet, dass jedes bestehende Projekt seine
-Videoverknüpfungen verliert und neu verknüpft werden muss.
+## 6. Lead und Lag: 5/3 ausgeliefert, in der App einstellbar
 
-**Empfehlung:** Bei der Entscheidung des Briefs bleiben, gewöhnliche Bookmarks.
-Aber die Bookmark-Erzeugung und -Auflösung an genau einer Stelle kapseln
-(`VideoBookmark`), damit die Umstellung eine Datei betrifft und nicht zwanzig.
+Die Vorgabe aus dem Brief wird als Standard ausgeliefert, jeder Button bleibt
+einzeln einstellbar. Feinjustierung beim ersten echten Spiel.
 
----
+Standardverhalten des Code-Buttons bleibt **fester Lag**, nicht Toggle — ein
+vergessener zweiter Tastendruck ließe die Instance sonst offen, und das fällt
+beim Live-Tagging erst hinterher auf. Toggle ist pro Button zuschaltbar.
 
-## 5. Mehrbenutzer
+## 7. Arbeitsweise: erst S0 und S1 grün
 
-*(§11, erster Spiegelstrich)*
+Keine weiteren Schichten blind vorschreiben. Der nächste Code entsteht, wenn
+`./Scripts/check-environment.sh` durchläuft und das Xcode-Projekt startet.
+Compilerfehler bleiben so einzeln zuzuordnen, statt sich über drei ungeprüfte
+Schichten zu stapeln.
 
-Bleibt es bei einem Analysten pro Projekt, oder sollen mehrere Trainer dasselbe
-Spiel taggen und zusammenführen?
+## 8. App Store: bleibt ausgeschlossen
 
-Für Phase 1 ändert die Antwort nichts am Funktionsumfang. Sie ändert aber, ob
-Phase 6 überhaupt implementierbar ist: Ein Merge braucht stabile IDs und
-Änderungszeitstempel auf jedem Objekt. Werden die erst später eingeführt, haben
-alle bis dahin entstandenen Projekte keine, und der Merge kann sie nicht
-nachträglich erfinden.
-
-**Umgesetzt, ohne auf die Antwort zu warten:** `UUID` und `modifiedAt` auf allen
-veränderlichen Typen, siehe [02](02-domaenenmodell.md#stabile-ids-und-modifiedat).
-Kosten praktisch null.
+Developer ID plus DMG wie im Brief, keine Sandbox, gewöhnliche Bookmarks.
+Bookmark-Erzeugung und -Auflösung liegen gekapselt in `VideoBookmark`, damit
+eine spätere Umstellung auf security-scoped Bookmarks eine Datei betrifft und
+nicht zwanzig.
 
 ---
 
-## 6. Fachliche Vorgaben fürs Standard-Panel
+# Offen
 
-Für `Resources/DefaultPanels/Feldhockey.hvapanel.json`:
+## 9. Apple Developer Account
 
-- Welche Codes? Vorschlag: Strafecke, 7m, Torschuss, Tor, Ballverlust,
-  Balleroberung, Pressing, Einwurf, Freischlag, Auslöser.
-- Welche Label-Gruppen? Vorschlag: Spielerin, Zone (Viertel / Kreis /
-  Mittelfeld / eigenes Drittel), Ergebnis (Tor / Ecke / Ballverlust / neutral),
-  Standard (Strafecke / 7m / Einwurf / Freischlag).
-- Welche Lead/Lag-Werte werden heute in der Praxis benutzt? Der Brief nennt 5/3
-  als Beispiel. Für eine Strafecke ist ein Lag von 3 s zu kurz — der Vorschlag
-  oben setzt dort 5/8.
-- Toggle oder fester Lag als Standard? **Empfehlung:** fester Lag als Standard,
-  pro Button umschaltbar. Toggle ist beim Live-Tagging fehleranfälliger, weil ein
-  vergessener zweiter Druck die Instance offen lässt.
+Ungeklärt. Geplant wird wie „nicht vorhanden": Die App startet dann nur per
+Rechtsklick → Öffnen, was auf dem eigenen Mac unerheblich ist, beim Verteilen an
+Trainerinnen aber stört. Signier- und Notarisierungsskripte werden in S10
+vorbereitet; sobald ein Zertifikat da ist, fehlt nur noch dessen Einbindung.
 
-**Ohne Antwort:** Das Panel oben wird als Vorschlag ausgeliefert und ist ohnehin
-in der App vollständig änderbar. Der Aufwand, es anzupassen, ist gering — anders
-als bei den Punkten 1 bis 5.
+Kosten: 99 € im Jahr.
 
----
+## 10. Standard-Panel: Inhalt bestätigen oder korrigieren
 
-## 7. Kaderdaten
+Wird als Vorschlag ausgeliefert und ist in der App vollständig änderbar — der
+Aufwand einer Korrektur ist gering, anders als bei allem oben.
 
-Sollen Spielerinnen aus dem bestehenden Bestand im Repository
-`feldhockey-datenbank` importierbar sein, oder werden sie in der App erfasst?
+**Codes:** Strafecke, 7m, Torschuss, Tor, Ballverlust, Balleroberung, Pressing,
+Einwurf, Freischlag, Auslöser.
 
-**Ohne Antwort:** Erfassung in der App plus CSV-Import (Name, Rückennummer,
-Position). Der CSV-Import kostet kaum etwas und deckt jeden denkbaren Vorbestand
-ab.
+**Label-Gruppen:**
+- Spielerin — freier Text
+- Zone — eigenes Drittel, Mittelfeld, gegnerisches Drittel, Kreis
+- Ergebnis — Tor, Ecke, Ballverlust, neutral
+- Standard — Strafecke, 7m, Einwurf, Freischlag
 
----
-
-## 8. Verhältnis zu Nacsport
+## 11. Verhältnis zu Nacsport
 
 *(§11, zweiter Spiegelstrich)*
 
-Vollständiger Ersatz, oder läuft die App parallel und der XML-Austausch bleibt
-dauerhaft die Brücke?
+Faktisch beantwortet durch Punkt 2: Ohne Zugang zu einem der Fremdwerkzeuge ist
+die App der Ersatz, nicht der Partner. Formal offen bleibt, ob dauerhaft Aufwand
+in XML-Kompatibilität fließen soll. Kann bis Phase 2 warten.
 
-Beeinflusst, wie viel Aufwand dauerhaft in XML-Kompatibilität fließt. Bei
-"dauerhafte Brücke" lohnt sich eine automatisierte Prüfung gegen
-Referenzdateien mehrerer Hersteller. Bei "Ersatz" ist XML eine einmalige
-Migrationshilfe, und Abweichungen im Detail sind hinnehmbar.
+## 12. Formalien
 
-**Ohne Antwort:** XML wird als Migrationshilfe gebaut, aber sauber genug für den
-Dauerbetrieb. Die Entscheidung kann bis Phase 2 warten.
-
----
-
-## 9. Formalien
-
-- **App-Name und Bundle-Identifier.** Vorschlag: "Hockey Video Analyser",
-  `de.dsc99.hockeyvideoanalyser`, UTI `de.dsc99.hva`.
-- **Apple Developer Account.** Für Signierung und Notarisierung erforderlich
-  (99 €/Jahr). Ohne das startet die App nur per Rechtsklick → Öffnen. Die
-  `notarytool`-Aufrufe lassen sich vorbereiten, das Zertifikat nicht.
-- **Testframework.** Vorschlag: Swift Testing für neue Tests. XCTest nur dort,
-  wo Swift Testing es noch nicht abdeckt (`XCTestExpectation` in
-  AVFoundation-Tests).
-- **Lizenz und Sichtbarkeit des Repositories.**
+- **App-Name und Bundle-Identifier.** Angesetzt sind „Hockey Video Analyser",
+  `de.dsc99.hockeyvideoanalyser` und UTI `de.dsc99.hva`. Stehen in
+  `App/Shared.xcconfig` und sind bis zur ersten Auslieferung folgenlos änderbar.
+- **Lizenz und Sichtbarkeit.** `feldhockey-datenbank` ist derzeit **öffentlich**,
+  und die Planung liegt darin. Falls das nicht gewollt ist, ist jetzt der
+  günstigste Zeitpunkt, das zu ändern.
+- **Testframework.** Swift Testing, bereits in `HockeyCore` verwendet. XCTest
+  nur dort, wo AVFoundation-Tests Erwartungen brauchen, die Swift Testing noch
+  nicht abdeckt.

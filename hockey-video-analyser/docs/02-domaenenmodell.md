@@ -48,7 +48,7 @@ SwiftData, versioniert über `VersionedSchema`. Entwurf der Typen:
     @Relationship(deleteRule: .cascade) var panels: [TagPanel]
     @Relationship(deleteRule: .cascade) var instances: [Instance]
     @Relationship(deleteRule: .cascade) var playlists: [Playlist]
-    @Relationship(deleteRule: .cascade) var squad: [Athlete]
+    @Relationship(deleteRule: .cascade) var tombstones: [Tombstone]
 }
 
 @Model final class VideoSource {
@@ -90,6 +90,10 @@ SwiftData, versioniert über `VersionedSchema`. Entwurf der Typen:
     var note: String
     var sortOrder: Int
 
+    // Herkunft, fuer das Zusammenfuehren zweier Staende. Siehe 2.9.
+    var authorID: UUID
+    var authorName: String
+
     var video: VideoSource?
     @Relationship(deleteRule: .cascade) var labels: [InstanceLabel]
     @Relationship(deleteRule: .cascade) var drawings: [Drawing]   // Phase 3
@@ -101,12 +105,29 @@ SwiftData, versioniert über `VersionedSchema`. Entwurf der Typen:
     var text: String             // "Nr. 7", "Kreis", "Tor"
     var instance: Instance?
 }
+
+/// Merkt sich, dass ein Objekt geloescht wurde. Ohne das taucht beim
+/// Zusammenfuehren wieder auf, was jemand bewusst entfernt hat. Siehe 2.9.
+@Model final class Tombstone {
+    var objectID: UUID
+    var deletedAt: Date
+    var authorID: UUID
+    var project: Project?
+}
 ```
 
-`TagPanel`, `ButtonGroup`, `TagButton`, `Playlist`, `PlaylistEntry`, `Drawing`,
-`Shape` und `Athlete` folgen demselben Muster. Für Phase 1 werden `Playlist`,
-`Drawing` und `Shape` als leere Typen angelegt und im Schema geführt, aber nicht
-befüllt — das erspart eine Schemamigration zwischen Phase 1 und 2.
+`TagPanel`, `ButtonGroup`, `TagButton`, `Playlist`, `PlaylistEntry`, `Drawing`
+und `Shape` folgen demselben Muster. Für Phase 1 werden `Playlist`, `Drawing`
+und `Shape` als leere Typen angelegt und im Schema geführt, aber nicht befüllt —
+das erspart eine Schemamigration zwischen Phase 1 und 2.
+
+**Keine Kaderverwaltung.** Entschieden am 13.09.2026: Spielerinnen werden als
+freier Label-Text erfasst (`InstanceLabel` mit `group == "Spielerin"`), es gibt
+keinen `Athlete`-Typ. Der Preis sind Tippfehler, die beim Auswerten zu
+getrennten Kategorien führen — `Nr. 7` und `Nr.7` sind zwei verschiedene Labels.
+Gegenmittel ohne Kaderverwaltung: Die Label-Eingabe schlägt bereits im Projekt
+vorhandene Texte derselben Gruppe vor und übernimmt sie auf Tastendruck. Das
+kostet einen Tag und fängt den Großteil ab.
 
 ### Warum `String` statt Relation für `code`
 
@@ -283,3 +304,78 @@ Ohne Mac nicht ausführbar, deshalb hier als Spezifikation:
    abgelehnt, ohne den Store zu berühren.
 5. **Relink-Fingerabdruck** — die drei Fälle aus 2.5 lösen die richtige
    Entscheidung aus.
+
+## 2.9 Zusammenführen zweier Tagging-Stände
+
+Entschieden am 13.09.2026: Mehrere Trainer taggen dasselbe Spiel, jeder in
+seiner eigenen Kopie, und die Stände werden **über den Austausch der
+Projektdateien** zusammengeführt. Kein gemeinsames Netzlaufwerk — SQLite über
+SMB oder einen Cloud-Ordner ist eine bekannte Quelle stiller
+Datenbankkorruption, und das Risiko steht in keinem Verhältnis zum Komfort.
+
+Damit rückt der Merge aus Phase 6 des Briefs nach vorn. Das Schema muss ihn ab
+sofort tragen, weil sich drei der vier Voraussetzungen nachträglich nicht mehr
+herstellen lassen.
+
+### Die vier Voraussetzungen
+
+1. **Stabile IDs.** `UUID` auf jedem Objekt, vergeben beim Anlegen, nie
+   verändert. War ohnehin vorgesehen.
+2. **Änderungszeitstempel.** `modifiedAt`, gesetzt bei jeder Änderung. War
+   ebenfalls vorgesehen.
+3. **Herkunft.** `authorID` und `authorName` auf jeder `Instance`. Die
+   `authorID` ist eine UUID pro Installation, einmalig erzeugt und in den
+   Voreinstellungen abgelegt; der Name ist frei wählbar und dient nur der
+   Anzeige. Damit lässt sich nach dem Zusammenführen filtern, wer was getaggt
+   hat — was mindestens so nützlich ist wie der Merge selbst.
+4. **Grabsteine.** Der Punkt, der nachträglich nicht zu retten ist. Löscht
+   Trainer A eine Fehl-Instance und führt danach den Stand von Trainer B ein,
+   der sie noch hat, kommt sie ohne Grabstein zurück. Und zwar jedes Mal
+   aufs Neue, bei jedem weiteren Merge. `Tombstone` hält `objectID`,
+   `deletedAt` und `authorID`.
+
+Ein eigener Typ statt eines `deletedAt` auf `Instance`: Gelöschte Instances sind
+dann wirklich gelöscht, und keine Abfrage im Rest des Programms muss daran
+denken, sie auszufiltern. Nur der Merge liest die Grabsteine.
+
+### Zusammenführungsregeln
+
+Der Merge läuft über eine `Instance`-Liste, verglichen nach `UUID`:
+
+| Fall | Regel |
+|---|---|
+| Nur in A | übernehmen |
+| Nur in B | übernehmen |
+| In beiden, gleiches `modifiedAt` | nichts zu tun |
+| In beiden, unterschiedlich | der jüngere `modifiedAt` gewinnt, vollständig |
+| In A, Grabstein in B (jünger) | löschen |
+| In A, Grabstein in B (älter als `modifiedAt`) | behalten — A hat sie nach der Löschung bearbeitet |
+| Labels derselben Instance | **Vereinigung**, nicht letzter Schreiber |
+
+Die Ausnahme bei den Labels ist Absicht. Labels sind Deskriptoren, keine
+Zustände: Wenn A „Nr. 7" und B „Tor" an dieselbe Instance gehängt hat, sind
+beide richtig und die Instance gehört zu beidem. Ein letzter-Schreiber-gewinnt
+würde hier Arbeit vernichten statt Konflikte zu lösen. Doppelte Labels
+derselben Gruppe und desselben Textes werden dabei entfaltet.
+
+**Panels werden nicht zusammengeführt.** Das Zielprojekt behält seine eigenen.
+Ein Merge von Button-Matrizen wäre schwer nachvollziehbar und der Nutzen gering
+— Panels werden ohnehin über `.hvapanel` ausgetauscht.
+
+**Videos werden nicht zusammengeführt.** Stimmen die Videos beider Projekte
+nicht in `frameCount` und `frameDuration` überein, bricht der Merge mit einer
+klaren Meldung ab. Zwei unterschiedlich lange Fassungen desselben Spiels
+zusammenzuführen ergibt Instances an falschen Stellen, und das wäre stiller
+Schaden.
+
+### Bedienung
+
+Menü „Projekt zusammenführen…", Auswahl der fremden `.hva`-Datei, dann eine
+Vorschau: wie viele Instances kommen dazu, wie viele werden ersetzt, wie viele
+gelöscht, aufgeschlüsselt nach Autor. Erst danach wird geschrieben. Vorher legt
+die App eine Sicherungskopie des Zielprojekts neben das Original — der Merge ist
+die einzige Operation im Programm, die viel Arbeit auf einmal verändern kann,
+und ein Rückweg ohne Zeitmaschine ist es wert.
+
+Das Ganze ist Schritt **S11** im [Umsetzungsplan](06-umsetzungsplan.md) und
+verlängert Phase 1 um schätzungsweise drei bis vier Tage.

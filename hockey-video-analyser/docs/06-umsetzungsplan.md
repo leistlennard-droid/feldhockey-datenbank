@@ -5,6 +5,11 @@ konfigurieren, per Tastatur taggen, Timeline mit Trimmen, Instance-Liste,
 XML-Import/-Export, Speichern und Laden. Kein Zeichnen, keine Playlists. Ab
 diesem Stand ist die App für ein echtes Spiel benutzbar.
 
+Zwei Abweichungen vom Brief, entschieden am 13.09.2026 und in
+[07](07-offene-entscheidungen.md) begründet: Das Zusammenführen zweier
+Tagging-Stände wird aus Phase 6 vorgezogen (S11), und eine Kaderverwaltung
+entfällt ersatzlos.
+
 Regel aus §10, die durchgehend gilt: **nach jedem Schritt ein lauffähiger
 Build.** Keine zwei halbfertigen Schritte parallel.
 
@@ -126,9 +131,16 @@ Layout aus [04](04-ui.md#41-fensteraufbau). `TaggingSession` mit Lead/Lag,
 Toggle, der Label-Zuordnungsregel aus 4.3. Instances erscheinen in einer
 schlichten Liste — die Timeline kommt erst in S7.
 
+Dazu die Vorschlagsliste für Label-Texte: Da es keine Kaderverwaltung gibt und
+Spielerinnen als freier Text erfasst werden, schlägt die Eingabe bereits im
+Projekt vorhandene Texte derselben Gruppe vor und übernimmt sie auf Tastendruck.
+Ohne das werden aus `Nr. 7` und `Nr.7` zwei Kategorien, und die Auswertung in
+Phase 4 zerfällt.
+
 **Fertig, wenn:** Ein Spiel lässt sich vollständig ohne Maus taggen. Überlappende
 offene Codes funktionieren. Labels landen nach der festgelegten Regel.
-`⎋` verwirft eine offene Instance.
+`⎋` verwirft eine offene Instance. Die Vorschlagsliste verhindert Dubletten
+durch Tippfehler.
 
 ---
 
@@ -173,9 +185,13 @@ erzeugen eine Meldung und kein halb importiertes Projekt.
 
 ## S9b — Verifikation gegen einen echten Export
 
-**Blockiert, solange keine Referenzdatei vorliegt.**
+**Entfällt vorerst.** Am 13.09.2026 festgestellt: Es gibt keinen Zugang zu
+Nacsport, MyVideoAnalyser, SportsCode oder Hudl, aus dem sich ein Export ziehen
+ließe. Der XML-Teil bleibt damit gegen die Schnittmenge gebaut und durch die
+zwölf Regeltests abgesichert, aber gegen kein Fremdwerkzeug verifiziert. Das
+gehört so in die Freigabemeldung.
 
-Sobald eine echte Nacsport-, SportsCode- oder Hudl-Datei da ist: als Fixture
+Sobald doch eine echte Nacsport-, SportsCode- oder Hudl-Datei auftaucht: als Fixture
 aufnehmen, Parser dagegen laufen lassen, Abweichungen zur Schnittmenge in
 [05](05-xml-interop.md) dokumentieren und den Parser anpassen. Zusätzlich eine
 von dieser App erzeugte Datei im Fremdwerkzeug öffnen — der Rückweg ist der, der
@@ -183,6 +199,30 @@ in der Praxis zählt.
 
 Bis dahin gilt Phase 1 als funktional vollständig, aber im XML-Teil unverifiziert.
 Das gehört so in die Freigabemeldung an die Nutzerinnen.
+
+---
+
+## S11 — Zusammenführen zweier Stände
+
+Entschieden am 13.09.2026 und damit aus Phase 6 nach vorn gezogen: Mehrere
+Trainer taggen dasselbe Spiel und tauschen die Projektdateien aus. Regeln und
+Begründung in [02, Abschnitt 2.9](02-domaenenmodell.md#29-zusammenführen-zweier-tagging-stände).
+
+Menü „Projekt zusammenführen…", Vorschau vor dem Schreiben, Sicherungskopie des
+Zielprojekts, Filter nach Autor in der Instance-Liste.
+
+Das Schema trägt den Merge schon ab S3 — `authorID`, `modifiedAt` und
+`Tombstone` sind dort angelegt. Dieser Schritt baut nur die Logik und die
+Bedienoberfläche darauf.
+
+**Fertig, wenn:**
+- Zwei Stände desselben Spiels mit überlappenden und abweichenden Instances
+  werden korrekt vereinigt.
+- Eine in A gelöschte Instance kommt durch einen Merge mit B **nicht** zurück,
+  auch nicht beim zweiten und dritten Merge.
+- Labels beider Seiten an derselben Instance werden vereinigt, nicht ersetzt.
+- Videos mit abweichender Länge lassen den Merge mit klarer Meldung abbrechen.
+- Der Merge ist als Ganzes ein Undo-Schritt, und die Sicherungskopie liegt da.
 
 ---
 
@@ -215,7 +255,8 @@ S6  Tagging                         ── ab hier fachlich benutzbar
 S7  Timeline
 S8  Instance-Liste
 S9  XML                             ── Phase 1 funktional vollständig
-S9b Verifikation gegen Referenz     ── blockiert
+S9b Verifikation gegen Referenz     ── entfällt, keine Referenzdatei verfügbar
+S11 Zusammenführen zweier Stände    ── aus Phase 6 vorgezogen
 S10 Härtung + DMG                   ── Phase 1 abgeschlossen
 ```
 
