@@ -15,6 +15,10 @@ dem Domänenmodell, nicht danach. Begründung in S1.
 
 ## S0 — Projektskelett
 
+> **Vorbereitet.** `App/HockeyVideoAnalyserApp.swift`, `App/ContentView.swift`
+> und `App/Shared.xcconfig` liegen bereit. Es fehlt nur das Anlegen des
+> `.xcodeproj` in Xcode — Anleitung in [SETUP.md](../SETUP.md), Schritt 3.
+
 Xcode-Projekt, ein Target, Einstellungen aus [01](01-architektur.md#15-build-einstellungen).
 Leeres Fenster, das startet. Ordnerstruktur aus 1.4 angelegt, leer.
 `Localizable.xcstrings` existiert. Ein Testtarget mit einem Test, der besteht.
@@ -29,8 +33,13 @@ S1 das, was jede Behauptung in diesem Dokument überprüfbar macht.
 
 ## S1 — `FrameClock`
 
-Nur `Model/FrameClock.swift` und `Tests/FrameClockTests.swift`. Kein
-AVFoundation, keine UI, kein SwiftData.
+> **Vorbereitet, noch nicht verifiziert.** Implementierung und Tests liegen in
+> `HockeyCore/`. `./Scripts/check-environment.sh` lässt sie laufen. Das ist der
+> erste Punkt am Mac, an dem sich zeigt, ob der Entwurf trägt.
+
+Nur `HockeyCore/Sources/HockeyCore/FrameClock.swift` und
+`HockeyCore/Tests/HockeyCoreTests/FrameClockTests.swift`. Kein AVFoundation,
+keine UI, kein SwiftData.
 
 Der Schritt steht vor dem Domänenmodell, weil das Modell Frame-Indizes speichert
 und die Umrechnung mitbringen muss. Umgekehrt hätte man ein Modell, dessen
@@ -196,8 +205,8 @@ und die DMG läuft auf einem zweiten Mac, auf dem nie Xcode installiert war.
 ## Reihenfolge auf einen Blick
 
 ```
-S0  Skelett + CI                    ── läuft
-S1  FrameClock                      ── testbar ohne alles
+S0  Skelett + CI                    ── vorbereitet, .xcodeproj fehlt
+S1  FrameClock                      ── vorbereitet, "swift test" steht aus
 S2  Video-Engine                    ── testbar ohne UI
 S3  Domänenmodell                   ── testbar ohne UI
 S4  Paket, Autosave, Relink         ── erste echte App

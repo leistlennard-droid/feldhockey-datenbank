@@ -1,0 +1,26 @@
+// Gemeinsame Build-Einstellungen fuer das App-Target.
+// Zuweisung: Projekt auswaehlen -> Info -> Configurations -> Debug und Release
+// jeweils auf "Shared" setzen. Siehe SETUP.md, Schritt 4.
+//
+// Begruendung der einzelnen Werte: docs/01-architektur.md, Abschnitt 1.5.
+
+ARCHS                              = arm64
+ONLY_ACTIVE_ARCH[config=Debug][*]  = YES
+MACOSX_DEPLOYMENT_TARGET           = 26.0
+SUPPORTED_PLATFORMS                = macosx
+
+SWIFT_VERSION                      = 6.0
+SWIFT_STRICT_CONCURRENCY           = complete
+SWIFT_TREAT_WARNINGS_AS_ERRORS[config=Release][*] = YES
+
+// Ohne App Sandbox. Damit genuegen gewoehnliche Bookmarks fuer den
+// Videozugriff, keine security-scoped. Siehe docs/07, Punkt 4.
+ENABLE_APP_SANDBOX                 = NO
+ENABLE_HARDENED_RUNTIME            = YES
+
+DEAD_CODE_STRIPPING                = YES
+ENABLE_USER_SCRIPT_SANDBOXING      = YES
+
+PRODUCT_NAME                       = Hockey Video Analyser
+PRODUCT_BUNDLE_IDENTIFIER          = de.dsc99.hockeyvideoanalyser
+INFOPLIST_KEY_NSHumanReadableCopyright = DSC99

@@ -17,12 +17,23 @@ die im Sportvideo am häufigsten auftreten.
 
 `nominalFrameRate` ist ein `Float`. Für 29,97 fps liefert es `29.97`, was nicht
 der tatsächlichen Rate entspricht — die ist exakt 30000/1001 = 29,970029970…
-Bildet man daraus eine Frame-Dauer, driftet die Rechnung. Bei 3 Stunden Material
-und 29,97 fps summiert sich der Fehler auf mehrere Frames. Genau der Effekt, den
-§6 des Briefs vermeiden will.
 
-`AVAssetTrack.minFrameDuration` liefert dagegen ein `CMTime` — für 29,97 fps ist
-das `CMTime(value: 1001, timescale: 30000)`, exakt und ohne Rundung.
+Der Schaden entsteht dabei nicht durch schleichende Drift der Fließkommazahl.
+Die bliebe über drei Stunden unter einem Frame und wäre verschmerzbar. Er
+entsteht auf dem Rückweg: Aus dem `Float` wieder ein `CMTime` zu machen erzwingt
+die Wahl einer Timescale, und die naheliegende Wahl 600 kann 1001/30000 gar
+nicht darstellen. `CMTime(seconds: 1.0/29.97, preferredTimescale: 600)` ergibt
+20/600 — also glatte 30 fps. Über drei Stunden sind das mehr als zehn Sekunden
+Versatz, mehrere hundert Frames. Das Ergebnis ist dann nicht ungenau, sondern
+schlicht die falsche Rate.
+
+Wer die richtige Timescale rät, kommt zum richtigen Ergebnis; mit 30000 klappt
+es. Genau das ist der Punkt: Man müsste die rationale Form bereits kennen, um
+sie aus dem `Float` zurückzugewinnen. `minFrameDuration` liefert sie direkt.
+
+`AVAssetTrack.minFrameDuration` ist dagegen ein `CMTime` — für 29,97 fps
+`CMTime(value: 1001, timescale: 30000)`, exakt und ohne jede Rundung. Der
+zugehörige Test ist `nominalFrameRateCannotRepresentNTSC` in `HockeyCore`.
 
 ### Entwurf
 

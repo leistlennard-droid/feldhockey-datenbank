@@ -2,7 +2,7 @@
 
 Native macOS-Anwendung zur Videoanalyse im Feldhockey (DSC99).
 
-**Stand: Architektur- und Planungsphase. Es existiert noch kein Code.**
+**Stand: Planung abgeschlossen, Schritte S0 und S1 als Code vorbereitet.**
 
 > Diese Unterlagen sollten in ein eigenes Repository. Die Anlage eines neuen
 > Repositories ist der GitHub-Integration dieser Sitzung nicht erlaubt (HTTP 403),
@@ -10,14 +10,31 @@ Native macOS-Anwendung zur Videoanalyse im Feldhockey (DSC99).
 > ist so geschnitten, dass er sich unverändert in ein eigenes Repository heben
 > lässt. **Hinweis:** `feldhockey-datenbank` ist öffentlich.
 
-Dieser Ordner enthält zunächst ausschließlich die Architekturentscheidungen
-und den Umsetzungsplan für Phase 1. Der Grund: Die Umgebung, in der diese
-Dokumente entstanden sind, ist ein Linux-Container ohne Xcode, ohne
-Swift-Toolchain und ohne macOS-SDKs. Swift-Code, der dort geschrieben wird,
-kann weder kompiliert noch gestartet und damit auch nicht gegen die tatsächliche
-API-Lage von macOS 26/27 geprüft werden. Die Vorgabe aus dem Build-Brief — nach
-jedem Schritt ein lauffähiger Build — ist unter diesen Bedingungen nicht
-einlösbar. Deshalb zuerst der Plan, der Code danach auf einem Mac.
+Dieser Ordner enthält die Architekturentscheidungen und den Umsetzungsplan für
+Phase 1 sowie den Code für die ersten beiden Schritte. Die Umgebung, in der das
+entstanden ist, ist ein Linux-Container ohne Xcode, ohne Swift-Toolchain und
+ohne macOS-SDKs — nichts davon konnte dort kompiliert oder gegen die
+tatsächliche API-Lage von macOS 26/27 geprüft werden. Die Vorgabe aus dem
+Build-Brief, nach jedem Schritt ein lauffähiger Build, wird deshalb erst am Mac
+eingelöst. Der erste Schritt in [SETUP.md](SETUP.md) ist genau das.
+
+## Anfangen
+
+**[SETUP.md](SETUP.md)** — von null auf ein laufendes Fenster plus grüne Tests,
+in etwa 20 Minuten am Mac.
+
+Es liegt bereits Code bei, nämlich der Teil, der sich ohne Xcode überprüfen
+lässt:
+
+| Ort | Inhalt |
+|---|---|
+| `HockeyCore/` | Lokales Swift-Package mit `FrameClock` und dessen Tests. Läuft mit `swift test` im Terminal — Schritt S1 des Umsetzungsplans, ohne Xcode-Projekt, ohne Videodatei. |
+| `App/` | App-Einstiegspunkt, Platzhalter-Ansicht und `Shared.xcconfig` mit den Build-Einstellungen. |
+| `Scripts/check-environment.sh` | Prüft die Mac-Umgebung und lässt die Tests laufen. |
+
+**Dieser Code ist nie kompiliert worden** — er ist auf einem Linux-Container
+ohne Swift-Toolchain entstanden. Schritt 2 in SETUP.md sagt in einer Minute, ob
+er trägt.
 
 ## Dokumente
 
@@ -41,8 +58,10 @@ zugehörigen Dokument begründet.
    relativ zum Video. Das ist die schärfere Form derselben Anforderung aus §6
    und entfernt eine ganze Fehlerklasse. → [02](docs/02-domaenenmodell.md#21-zeit-wird-als-frame-index-gespeichert)
 2. **Frame-Dauer kommt aus `minFrameDuration`, nicht aus `nominalFrameRate`.**
-   `nominalFrameRate` ist ein `Float` und für 29,97 bzw. 59,94 fps
-   verlustbehaftet. `minFrameDuration` ist ein exaktes `CMTime`.
+   `nominalFrameRate` ist ein `Float`; der Rückweg zu einem `CMTime` erzwingt
+   das Raten einer Timescale, und die übliche Wahl 600 macht aus 29,97 fps
+   glatte 30 — über drei Stunden zehn Sekunden Versatz. `minFrameDuration` ist
+   ein exaktes `CMTime`.
    → [03](docs/03-video-engine.md#32-die-frameclock)
 3. **CFR-Remux braucht eine `AVMutableVideoComposition`.** Eine
    `AVAssetExportSession` allein hat keinen Einfluss auf die Ausgabe-Framerate.

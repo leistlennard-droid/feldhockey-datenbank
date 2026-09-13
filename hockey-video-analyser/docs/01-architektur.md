@@ -74,7 +74,7 @@ HockeyVideoAnalyser/
 │  ├─ HockeyVideoAnalyserApp.swift    SwiftUI-App-Entry
 │  ├─ AppCommands.swift               Menüleiste, Tastaturkürzel der App-Ebene
 │  └─ WindowScenes.swift              Hauptfenster, Instance-Liste, Kader
-├─ Model/
+├─ Model/                              → liegt im Package HockeyCore
 │  ├─ FrameClock.swift
 │  ├─ Project.swift  VideoSource.swift  Instance.swift  Label.swift
 │  ├─ TagPanel.swift  ButtonGroup.swift  TagButton.swift
@@ -117,13 +117,29 @@ HockeyVideoAnalyser/
    └─ Fixtures/                        Testvideo-Generator, XML-Beispiele
 ```
 
-Ein einziges App-Target. Keine Frameworks, keine Swift-Packages im Projekt —
-der Modulschnitt aus 1.2 wird durch Ordner und Zugriffsmodifikatoren
-durchgesetzt, nicht durch Target-Grenzen. Begründung: Mehrere Targets kosten bei
-diesem Umfang mehr Build- und Konfigurationsaufwand, als sie an Disziplin
-einbringen. Falls die Trennung später wirklich erzwungen werden soll, ist der
-Schnitt in 1.2 so gewählt, dass sich die Ordner ohne Umbau in lokale Packages
-heben lassen.
+Ein App-Target plus **ein lokales Swift-Package `HockeyCore`**, das die
+Schicht `Model` enthält. Alles andere liegt als Ordner im App-Target; der
+Modulschnitt aus 1.2 wird dort durch Zugriffsmodifikatoren durchgesetzt, nicht
+durch Target-Grenzen. Mehrere Targets kosten bei diesem Umfang mehr Build- und
+Konfigurationsaufwand, als sie an Disziplin einbringen.
+
+Die eine Ausnahme ist begründet: `HockeyCore` hängt nur an Foundation und
+CoreMedia. Als eigenständiges Package läuft `swift test` im Terminal, ohne
+Xcode-Projekt, ohne UI, ohne Videodatei. Damit ist die Frame-Arithmetik — der
+Teil, an dem die gesamte Frame-Genauigkeit aus §6 entschieden wird — vom ersten
+Tag an überprüfbar und bleibt es auch in einer CI ohne UI-Test-Infrastruktur.
+Eine externe Abhängigkeit ist das nicht; das Package liegt im Repository.
+
+```
+hockey-video-analyser/
+├─ HockeyCore/                       lokales Package, "swift test"-fähig
+│  ├─ Package.swift
+│  ├─ Sources/HockeyCore/            FrameClock, später die @Model-Typen
+│  └─ Tests/HockeyCoreTests/
+├─ App/                              Quellen des App-Targets + Shared.xcconfig
+├─ Scripts/check-environment.sh
+└─ HockeyVideoAnalyser.xcodeproj     wird lokal in Xcode angelegt, siehe SETUP.md
+```
 
 ## 1.5 Build-Einstellungen
 
