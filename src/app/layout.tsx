@@ -51,12 +51,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <div className="text-[11px] text-ink-tertiary truncate max-w-[220px]">{subtitle}</div>
               </div>
             </Link>
-            <div className="min-w-0 flex-1 md:flex-none md:w-64 lg:w-72">
-              <TeamSwitcher teams={teams} current={selectedId ?? 'ALL'} />
-            </div>
-            <div className="hidden md:flex flex-1 justify-end min-w-0">
-              <MainNav isAdmin={isAdmin(session)} userName={session?.name ?? null} hiddenHrefs={hiddenHrefs} />
-            </div>
+            {session && (
+              <>
+                <div className="min-w-0 flex-1 md:flex-none md:w-64 lg:w-72">
+                  <TeamSwitcher teams={teams} current={selectedId ?? 'ALL'} />
+                </div>
+                <div className="hidden md:flex flex-1 justify-end min-w-0">
+                  <MainNav isAdmin={isAdmin(session)} userName={session?.name ?? null} hiddenHrefs={hiddenHrefs} />
+                </div>
+              </>
+            )}
           </div>
         </header>
         <main className="max-w-7xl mx-auto px-4 pt-5 md:pt-8 pb-28 md:pb-12">
@@ -64,7 +68,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <PushSetup />
           {children}
         </main>
-        <MobileNav isAdmin={isAdmin(session)} userName={session?.name ?? null} hiddenHrefs={hiddenHrefs} />
+        {session && <MobileNav isAdmin={isAdmin(session)} userName={session?.name ?? null} hiddenHrefs={hiddenHrefs} />}
       </body>
     </html>
   )
