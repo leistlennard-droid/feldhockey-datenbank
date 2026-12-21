@@ -145,7 +145,7 @@ export function CommandPalette({ isAdmin = false, hiddenHrefs = [] }: { isAdmin?
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="hidden lg:inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-border-tertiary bg-white text-sm text-ink-tertiary hover:border-border-strong transition w-36 xl:w-52"
+        className="hidden lg:inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-border-tertiary bg-bg-input text-sm text-ink-tertiary hover:border-border-strong transition w-36 xl:w-52"
         aria-label="Suchen und Aktionen"
       >
         <SearchIcon />
@@ -210,7 +210,7 @@ export function CommandPalette({ isAdmin = false, hiddenHrefs = [] }: { isAdmin?
                             <button
                               key={c.href}
                               type="button"
-                              className="text-[11px] px-2 py-0.5 rounded-full border border-border-tertiary bg-white hover:border-accent hover:text-accent-light"
+                              className="text-[11px] px-2 py-0.5 rounded-full border border-border-tertiary bg-bg-input hover:border-accent hover:text-accent-light"
                               onClick={(e) => { e.stopPropagation(); go(c.href) }}
                             >
                               {c.label}

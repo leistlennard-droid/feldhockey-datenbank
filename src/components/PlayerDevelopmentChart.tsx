@@ -47,12 +47,12 @@ export function PlayerDevelopmentChart({ series }: { series: Record<string, Poin
             <LineChart data={data} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
               <XAxis dataKey="date" stroke="#A39D93" fontSize={11} />
               <YAxis stroke="#A39D93" fontSize={11} domain={['auto', 'auto']} />
-              <Tooltip contentStyle={{ fontSize: 12 }} />
+              <Tooltip contentStyle={{ fontSize: 12, background: 'rgb(var(--c-bg-elevated))', border: '1px solid rgb(var(--c-border))', color: 'rgb(var(--c-ink-primary))', borderRadius: 6 }} />
               <Line
                 type="monotone"
                 dataKey="value"
                 name={metric.label + (metric.unit ?? '')}
-                stroke="#185FA5"
+                stroke="#3E7FC4"
                 strokeWidth={2}
                 dot={{ r: 3 }}
               />

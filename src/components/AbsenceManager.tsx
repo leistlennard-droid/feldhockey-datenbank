@@ -277,7 +277,7 @@ export function AbsenceManager({
               </span>
             ))}
           {Object.entries(regionCounts).filter(([, n]) => n > 1).length > 0 && (
-            <span className="text-[11px] text-slate-400 self-center">·</span>
+            <span className="text-[11px] text-ink-tertiary self-center">·</span>
           )}
           {Object.entries(regionCounts)
             .filter(([, n]) => n > 1)

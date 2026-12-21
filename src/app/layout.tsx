@@ -1,3 +1,5 @@
+import { cookies } from 'next/headers'
+import { THEME_COOKIE } from '@/lib/theme'
 import { ResetTeamSelection } from '@/components/ResetTeamSelection'
 import './globals.css'
 import type { Metadata, Viewport } from 'next'
@@ -25,11 +27,16 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#FFFFFF',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#FFFFFF' },
+    { media: '(prefers-color-scheme: dark)', color: '#1B1A18' },
+  ],
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const session = getSession()
+  const t = cookies().get(THEME_COOKIE)?.value
+  const theme = t === 'dark' || t === 'system' ? t : 'light'
   const hiddenHrefs = await hiddenNavHrefs()
   const allTeams = await getTeams()
   const teams = allTeams.filter((t) => !t.archived)
@@ -40,10 +47,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     : `Alle Mannschaften · ${teams.length}`
 
   return (
-    <html lang="de">
+    <html lang="de" data-theme={theme}>
       <body>
         {session && selectedId && !selected && <ResetTeamSelection />}
-        <header className="no-print sticky top-0 z-40 border-b border-border-tertiary bg-white/85 backdrop-blur-lg">
+        <header className="no-print sticky top-0 z-40 border-b border-border-tertiary bg-bg-primary/85 backdrop-blur-lg">
           <div className="max-w-7xl mx-auto px-4 h-14 md:h-16 flex items-center gap-3">
             <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0 shrink-0">
               <div className="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-accent to-[#9C4A31] text-white flex items-center justify-center font-semibold shadow-sm">

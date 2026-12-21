@@ -4,37 +4,18 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Helles, ruhiges Theme (warmes Weiß, klarer Clay-Akzent)
-        bg: {
-          base: '#F5F4F0', // Seitenhintergrund
-          primary: '#FFFFFF', // Karten
-          secondary: '#F1EFEA', // Hover / Pills / dezente Flächen
-          elevated: '#FFFFFF', // Menüs, Dialoge
-          input: '#FFFFFF', // Eingabefelder
-        },
-        ink: {
-          primary: '#1D1B18',
-          secondary: '#57524B',
-          tertiary: '#8A847B',
-        },
-        accent: {
-          DEFAULT: '#C2583A', // Clay/Terrakotta
-          light: '#A9472B', // Akzent als Text (kontrastreich auf Weiß)
-          bg: '#FBEDE7', // heller Tint für Info-Pills/Hervorhebung
-        },
-        success: { DEFAULT: '#23885B', bg: '#E5F4EC', text: '#1C6B47' },
-        warn: { DEFAULT: '#B7771A', bg: '#FDF2DF', text: '#85560C' },
-        danger: { DEFAULT: '#CC3F37', bg: '#FCE8E6', text: '#A3302A' },
-        border: { tertiary: '#E6E2DA', strong: '#D2CCC1' },
+        // Farben kommen aus CSS-Variablen (globals.css): hell = :root, dunkel = [data-theme="dark"]
+        bg: { base: 'rgb(var(--c-bg-base) / <alpha-value>)', primary: 'rgb(var(--c-bg-primary) / <alpha-value>)', secondary: 'rgb(var(--c-bg-secondary) / <alpha-value>)', elevated: 'rgb(var(--c-bg-elevated) / <alpha-value>)', input: 'rgb(var(--c-bg-input) / <alpha-value>)' },
+        ink: { primary: 'rgb(var(--c-ink-primary) / <alpha-value>)', secondary: 'rgb(var(--c-ink-secondary) / <alpha-value>)', tertiary: 'rgb(var(--c-ink-tertiary) / <alpha-value>)' },
+        accent: { DEFAULT: 'rgb(var(--c-accent) / <alpha-value>)', light: 'rgb(var(--c-accent-light) / <alpha-value>)', bg: 'rgb(var(--c-accent-bg) / <alpha-value>)', hover: 'rgb(var(--c-accent-hover) / <alpha-value>)' },
+        success: { DEFAULT: 'rgb(var(--c-success) / <alpha-value>)', bg: 'rgb(var(--c-success-bg) / <alpha-value>)', text: 'rgb(var(--c-success-text) / <alpha-value>)' },
+        warn: { DEFAULT: 'rgb(var(--c-warn) / <alpha-value>)', bg: 'rgb(var(--c-warn-bg) / <alpha-value>)', text: 'rgb(var(--c-warn-text) / <alpha-value>)' },
+        danger: { DEFAULT: 'rgb(var(--c-danger) / <alpha-value>)', bg: 'rgb(var(--c-danger-bg) / <alpha-value>)', text: 'rgb(var(--c-danger-text) / <alpha-value>)' },
+        border: { tertiary: 'rgb(var(--c-border) / <alpha-value>)', strong: 'rgb(var(--c-border-strong) / <alpha-value>)' },
         // Bereichsfarben: nur für Orientierung (Symbol, Streifen, aktive Navigation), nie für Status
         area: {
-          heute: '#C2583A',
-          kader: '#4A6A8C',
-          training: '#5B7F5E',
-          spieltag: '#5B5BA6',
-          leistung: '#84577A',
-          scouting: '#8A6A3E',
-          verwaltung: '#8A847B',
+          heute: 'rgb(var(--c-area-heute) / <alpha-value>)', kader: 'rgb(var(--c-area-kader) / <alpha-value>)', training: 'rgb(var(--c-area-training) / <alpha-value>)', spieltag: 'rgb(var(--c-area-spieltag) / <alpha-value>)',
+          leistung: 'rgb(var(--c-area-leistung) / <alpha-value>)', scouting: 'rgb(var(--c-area-scouting) / <alpha-value>)', verwaltung: 'rgb(var(--c-area-verwaltung) / <alpha-value>)',
         },
       },
       borderRadius: {
@@ -43,8 +24,8 @@ module.exports = {
         '2xl': '1rem',
       },
       boxShadow: {
-        card: '0 1px 2px rgba(29,27,24,0.04), 0 2px 8px -2px rgba(29,27,24,0.06)',
-        pop: '0 16px 40px -10px rgba(29,27,24,0.22)',
+        card: 'var(--shadow-card)',
+        pop: 'var(--shadow-pop)',
       },
     },
   },

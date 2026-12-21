@@ -26,9 +26,9 @@ export function PlayerTrendChart({ ratings, ift }: { ratings: Point[]; ift: Poin
         <LineChart data={data} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
           <XAxis dataKey="date" stroke="#A39D93" fontSize={11} />
           <YAxis stroke="#A39D93" fontSize={11} />
-          <Tooltip contentStyle={{ fontSize: 12 }} />
+          <Tooltip contentStyle={{ fontSize: 12, background: 'rgb(var(--c-bg-elevated))', border: '1px solid rgb(var(--c-border))', color: 'rgb(var(--c-ink-primary))', borderRadius: 6 }} />
           <Legend wrapperStyle={{ fontSize: 11 }} />
-          <Line type="monotone" dataKey="rating" stroke="#185FA5" strokeWidth={2} name="Coach-Score" dot={{ r: 3 }} />
+          <Line type="monotone" dataKey="rating" stroke="#3E7FC4" strokeWidth={2} name="Coach-Score" dot={{ r: 3 }} />
           <Line type="monotone" dataKey="ift" stroke="#1D9E75" strokeWidth={2} name="30-15 IFT (km/h)" strokeDasharray="4 3" dot={{ r: 3 }} />
         </LineChart>
       </ResponsiveContainer>
