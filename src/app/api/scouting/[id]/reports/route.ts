@@ -31,7 +31,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       select: { id: true, teamId: true },
     })
     const s = getSession()
-    if (target && target.teamId != null && !canAccessTeam(s, target.teamId)) {
+    if (target && (target.teamId != null ? !canAccessTeam(s, target.teamId) : s?.teams !== '*')) {
       return NextResponse.json({ error: 'Target nicht gefunden.' }, { status: 404 })
     }
     if (!target) return NextResponse.json({ error: 'Target nicht gefunden.' }, { status: 404 })

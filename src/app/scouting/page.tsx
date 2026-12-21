@@ -1,3 +1,4 @@
+import { getSession } from '@/lib/session'
 import { prisma } from '@/lib/prisma'
 import {
   calculateAge,
@@ -50,7 +51,9 @@ export default async function ScoutingPage() {
       _avg: { rating: true },
     }),
     // Alt-Einträge ohne Mannschaft: nur relevant, wenn eine Mannschaft gewählt ist
-    selectedTeam ? prisma.scoutingTarget.count({ where: { teamId: null } }) : Promise.resolve(0),
+    selectedTeam && getSession()?.teams === '*'
+      ? prisma.scoutingTarget.count({ where: { teamId: null } })
+      : Promise.resolve(0),
   ])
   const avgByTarget = new Map(avgAgg.map((a) => [a.targetId, a._avg.rating]))
 

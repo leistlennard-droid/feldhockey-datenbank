@@ -42,7 +42,8 @@ export default async function ScoutingDetailPage({ params }: { params: { id: str
   })
   if (!t) notFound()
   // Eintrag einer fremden Mannschaft → wie nicht vorhanden behandeln
-  if (t.teamId && !canAccessTeam(getSession(), t.teamId)) notFound()
+  const sess = getSession()
+  if (t.teamId ? !canAccessTeam(sess, t.teamId) : sess?.teams !== '*') notFound()
 
   const perms = await getPerms()
   if (!perms.SCOUTING.view) return <NoAccess area="Scouting" />
