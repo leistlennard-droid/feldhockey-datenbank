@@ -1,0 +1,71 @@
+import './globals.css'
+import type { Metadata, Viewport } from 'next'
+import Link from 'next/link'
+import { getTeams, getSelectedTeamId } from '@/lib/team'
+import { teamLabel } from '@/lib/labels'
+import { TeamSwitcher } from '@/components/TeamSwitcher'
+import { MainNav, MobileNav } from '@/components/MainNav'
+import { PushSetup } from '@/components/PushSetup'
+import { BirthdayBanner } from '@/components/BirthdayBanner'
+import { getSession, isAdmin } from '@/lib/session'
+import { hiddenNavHrefs } from '@/lib/permissions'
+
+export const metadata: Metadata = {
+  title: 'Hockey Performance Hub',
+  description: 'Leistungs-, Athletik- und Scouting-Datenbank für Feldhockey-Teams',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Hockey Hub',
+  },
+  icons: { icon: '/icon-192.png', apple: '/apple-touch-icon.png' },
+}
+
+export const viewport: Viewport = {
+  themeColor: '#FFFFFF',
+}
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const session = getSession()
+  const hiddenHrefs = await hiddenNavHrefs()
+  const allTeams = await getTeams()
+  const teams = allTeams.filter((t) => !t.archived)
+  const selectedId = getSelectedTeamId()
+  const selected = teams.find((t) => t.id === selectedId)
+  const subtitle = selected
+    ? teamLabel(selected, { withName: true })
+    : `Alle Mannschaften · ${teams.length}`
+
+  return (
+    <html lang="de">
+      <body>
+        <header className="no-print sticky top-0 z-40 border-b border-border-tertiary bg-white/85 backdrop-blur-lg">
+          <div className="max-w-7xl mx-auto px-4 h-14 md:h-16 flex items-center gap-3">
+            <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0 shrink-0">
+              <div className="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-accent to-[#9C4A31] text-white flex items-center justify-center font-semibold shadow-sm">
+                H
+              </div>
+              <div className="min-w-0 hidden sm:block">
+                <div className="text-sm font-semibold leading-tight truncate">Hockey Hub</div>
+                <div className="text-[11px] text-ink-tertiary truncate max-w-[220px]">{subtitle}</div>
+              </div>
+            </Link>
+            <div className="min-w-0 flex-1 md:flex-none md:w-64 lg:w-72">
+              <TeamSwitcher teams={teams} current={selectedId ?? 'ALL'} />
+            </div>
+            <div className="hidden md:flex flex-1 justify-end min-w-0">
+              <MainNav isAdmin={isAdmin(session)} userName={session?.name ?? null} hiddenHrefs={hiddenHrefs} />
+            </div>
+          </div>
+        </header>
+        <main className="max-w-7xl mx-auto px-4 pt-5 md:pt-8 pb-28 md:pb-12">
+          <BirthdayBanner />
+          <PushSetup />
+          {children}
+        </main>
+        <MobileNav isAdmin={isAdmin(session)} userName={session?.name ?? null} hiddenHrefs={hiddenHrefs} />
+      </body>
+    </html>
+  )
+}

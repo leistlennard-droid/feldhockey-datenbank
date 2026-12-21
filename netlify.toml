@@ -1,0 +1,14 @@
+# Netlify-Konfiguration für das Next.js-14-Projekt (App Router).
+# Datenbank bleibt Supabase (über DATABASE_URL / DIRECT_URL als Env-Var).
+
+[build]
+  command = "npm run build"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# Offizielles Next.js-Runtime-Plugin (Server-Komponenten, API-Routen,
+# Edge-Middleware = Passwortschutz). Wird von Netlify automatisch genutzt;
+# hier explizit, damit der Build deterministisch ist.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

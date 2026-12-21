@@ -1,0 +1,212 @@
+# Hockey Performance Hub — Projekthandbuch für Claude Code
+
+Dieses Dokument hilft Claude Code, das Projekt schnell zu verstehen und konsistent weiterzuentwickeln. Lies es zu Beginn jeder Session.
+
+## Was ist das?
+
+Eine interne Datenbank-Webapp für ein Feldhockey-Team. Sie aggregiert:
+- **Hockey-Spielanalyse** (Spiele, Trainings, Coach-Bewertungen)
+- **Athletik-Testbatterien** (Sprint, Sprung, Ausdauer, Kraft, Schussgeschwindigkeit)
+- **Anthropometrie** (Größe, Gewicht, KFA – mit Zeitverlauf)
+- **Gesprächsprotokolle** (Coach-Spielerin-Talks, mit Stimmungs- und Themen-Tags, vertraulich-Flag)
+- **Charakter-Bewertungen** (Führung, Coachability, Resilienz etc., 1–10)
+- **Scouting** (externe Spielerinnen, Reports, Pipeline-Status)
+
+Vorbilder: NBA/NHL/NFL Front Office Tools, aber auf Feldhockey-Logik angepasst.
+
+## Tech-Stack
+
+- **Next.js 14** (App Router, Server Components default)
+- **TypeScript**
+- **Prisma** (ORM) + **PostgreSQL** (über Supabase gehostet)
+- **Tailwind CSS** für Styling
+- **Recharts** für Charts
+- **Zod** für API-Validierung
+
+## Projektstruktur
+
+```
+prisma/
+  schema.prisma        # Datenmodell, single source of truth
+  seed.ts              # Seed-Daten (Beispielmannschaft Damen 1)
+
+src/
+  app/
+    layout.tsx         # Root-Layout mit Top-Navigation
+    page.tsx           # Kader-Übersicht (Startseite)
+    globals.css        # Tailwind + custom utility classes
+    players/new/page.tsx      # Neue Spielerin anlegen
+    players/[id]/page.tsx     # Spielerprofil (inkl. subjektiver Coach-Eingaben)
+    players/[id]/edit/page.tsx # Stammdaten + Status bearbeiten
+    athletic/page.tsx         # Testbatterie-Übersicht (6 Tests, sortierbar)
+    conversations/page.tsx    # Alle Gespräche (Team-gefiltert)
+    compare/page.tsx          # Spielerinnen vergleichen
+    scouting/page.tsx         # Watchlist + Reports + Hinzufügen
+    teams/page.tsx            # Mannschaften verwalten
+    api/
+      players/route.ts            # GET, POST (inkl. statusUntil/statusNote)
+      players/[id]/route.ts       # GET, PATCH (Zod), DELETE
+      teams/route.ts              # GET, POST
+      teams/[id]/route.ts         # PATCH, DELETE
+      athletic-tests/route.ts     # GET, POST
+      game-stats/route.ts         # GET, POST (Coach-Score / Spielbewertung)
+      conversations/route.ts      # GET, POST
+      anthropometry/route.ts      # POST
+      character-ratings/route.ts  # POST
+      scouting/route.ts           # GET, POST
+
+  components/          # Client Components ('use client')
+    PlayerTrendChart.tsx
+    CharacterBars.tsx
+    NewTestForm.tsx           # nur die 6 kanonischen Athletik-Tests
+    NewConversationForm.tsx
+    NewGameRatingForm.tsx     # subjektiver Coach-Score pro Spiel/Training
+    NewCharacterRatingForm.tsx
+    NewScoutingTargetForm.tsx
+    PlayerForm.tsx            # Anlegen + Bearbeiten (eine Komponente)
+    TeamManager.tsx
+    TeamSwitcher.tsx          # Team-Umschalter im Header (Cookie)
+    SortableTable.tsx         # generische sortierbare Tabelle
+    KaderTable.tsx / AthleticTables.tsx / ScoutingTable.tsx
+    CompareView.tsx
+
+  lib/
+    prisma.ts          # Prisma Client Singleton
+    labels.ts          # Labels + ATHLETIC_TESTS (Single Source) + Status-Helfer
+    team.ts            # Team-Auswahl via Cookie + Prisma-where-Helfer
+```
+
+## Multi-Team
+
+- Beliebig viele `Team`s anlegbar unter `/teams`.
+- Auswahl über `TeamSwitcher` im Header → Cookie `selectedTeamId` ("ALL" = alle).
+- Server-Helfer in `lib/team.ts`: `getSelectedTeamId()`, `playerTeamWhere()`
+  (direkte Player-Queries), `viaPlayerTeamWhere()` (über player-Relation).
+- Gefiltert: Kader, Athletik, Gespräche, Vergleich, Scouting.
+- `Team.season` ist optional (Mannschaft ohne Saison möglich). Anzeigenamen immer über
+  `teamLabel()` aus `lib/labels.ts` bauen (hängt die Saison nur an, wenn gesetzt).
+- Scouting: `ScoutingTarget.teamId` = Mannschaft, für die gescoutet wird. Pflicht bei neuen
+  Einträgen (API + Formular), in der DB nullable für Alt-Einträge. Filter über
+  `scoutingTeamWhere()`; Alt-Einträge ohne Mannschaft zeigt `/scouting` als Hinweis.
+
+## Athletik-Testbatterie (verbindlich)
+
+`lib/labels.ts` → `ATHLETIC_TESTS` ist die einzige Quelle: **30-15 IFT, 10 m Sprint,
+30 m Sprint, Richtungswechsel, Rotationswurf re., Rotationswurf li., Standweitsprung.**
+Formular, Athletik-Seite, Bulk-Testtag, Vergleich und CSV-Export leiten sich daraus
+ab. Weitere Enum-Werte existieren in der DB, werden in der UI aber nicht angeboten.
+Neuen Test ergänzen = eine Zeile in `ATHLETIC_TESTS` (Enum-Wert muss in
+`schema.prisma` `TestType` existieren, sonst dort ergänzen + `db push`).
+
+## Änderungsverlauf (Audit)
+
+- `PlayerAudit` (Stammdaten) und `ScoutingAudit` (Scouting-Targets): ein Eintrag
+  pro geändertem Feld (alt → neu, Zeitpunkt). `changedBy` ist für späteres Auth
+  vorbereitet.
+- Diff + Audit-Schreiben passieren in den PATCH-Routes (`/api/players/[id]`,
+  `/api/scouting/[id]`) atomar via `prisma.$transaction`. Nur tatsächlich
+  geänderte Felder werden protokolliert; Array-Felder werden zum Vergleich/zur
+  Anzeige per `join(', ')` normalisiert.
+- Anzeige: Profil bzw. `/scouting/[id]` unten als Tabelle. Helfer in
+  `lib/labels.ts`: `auditFieldLabel`/`auditValueDisplay` (Player),
+  `scoutingAuditFieldLabel`/`scoutingAuditValueDisplay` (Scouting).
+- Scouting-Targets sind über `/scouting/[id]` editierbar (`ScoutingTargetForm`,
+  Prop `initial` = Edit-Modus; `NewScoutingTargetForm` ist der Add-Wrapper).
+
+## Status / Verletzung
+
+`Player.status` + `Player.statusUntil` (vsl. Rückkehr) + `Player.statusNote`
+(Diagnose). Pflege über „Stammdaten bearbeiten“. `statusUntilLabel()` rendert
+„zurück ab … · noch X Tage“ in Kader & Profil.
+
+## Konventionen
+
+**Server-by-default:** Seiten holen Daten direkt via `prisma`. Nur Komponenten, die Interaktivität brauchen, sind Client Components mit `'use client'` ganz oben.
+
+**Datenzugriff:**
+- In Pages: direkt `prisma.player.findMany(...)` etc.
+- In Client Components: über `fetch('/api/...')`.
+
+**Validierung:** Jede POST-Route validiert mit Zod (siehe vorhandene Routes als Muster).
+
+**Deutsche UI:** Alle UI-Strings sind deutsch. Enums bleiben englisch im Code, werden via `lib/labels.ts` übersetzt.
+
+**Styling:**
+- Nutze Tailwind und die Custom-Klassen aus `globals.css`: `.card`, `.btn`, `.btn-primary`, `.input`, `.select`, `.textarea`, `.label`, `.pill`, `.pill-success`, `.pill-warn`, `.pill-danger`, `.pill-info`, `.section-title`, `.table-list`.
+- Farben: `bg-bg-primary`, `text-ink-primary`, `text-ink-secondary`, `border-border-tertiary`, `bg-accent-bg text-accent`.
+- Keine fett bunten Farben — gedeckte, leserliche Palette.
+
+**Fehlerverhalten:** API-Routes geben Fehler als `{ error: string }` mit Status 400/404/500 zurück. Server-Pages dürfen mit `notFound()` arbeiten.
+
+## Datenmodell-Hinweise
+
+- `Player.position` ist ein Enum (`GK | DEF | MID | FWD`). Im UI über `positionLabel()` oder `positionShort()` übersetzen.
+- `AthleticTest.value` ist generisch — die Bedeutung hängt vom `testType` ab (Sekunden, Meter, cm, kg, %). `unit` muss immer mitgespeichert werden.
+- `Conversation.confidential = true` darf nur dem Trainerstab angezeigt werden, sobald Auth eingebaut ist (aktuell noch nicht).
+- Zeitverläufe entstehen, indem man pro Player mehrere Einträge in `anthropometry`, `athleticTests`, `characterRatings` anlegt, alle nach Datum sortiert.
+
+## Häufige Aufgaben
+
+### Neuen Test-Typ hinzufügen
+1. In `prisma/schema.prisma` enum `TestType` erweitern
+2. `npm run db:push` ausführen
+3. `lib/labels.ts` → `testTypeLabel()` ergänzen
+4. `components/NewTestForm.tsx` → `TEST_TYPES` und `DEFAULT_UNITS` ergänzen
+
+### Neue Spielerin per UI anlegen
+- Erledigt: `/players/new` (Button „+ Spielerin“ im Kader). Bearbeiten: `/players/[id]/edit`.
+- Beides nutzt die gemeinsame Komponente `PlayerForm` (Prop `initial` = Edit-Modus).
+
+### Auth einbauen
+- Empfehlung: Supabase Auth + Middleware. Dann `User`-Modell mit `supabaseUserId` verknüpfen.
+- Confidential-Gespräche nur für `role IN (COACH, ADMIN)` sichtbar machen.
+
+### Trainingsplan-Modul aufbauen
+- Modell `TrainingPlan` existiert mit `contentJson` (frei strukturierbar).
+- Empfehlung: JSON-Struktur `{ weeks: [{ days: [{ name, blocks: [...] }] }] }`.
+- Eigene Page `/players/[id]/plans/[planId]` mit Editor.
+
+### Export
+- CSV/Excel-Export pro Spielerin oder ganzes Team — entweder serverseitig mit `papaparse` oder client-seitig.
+
+## Setup-Befehle
+
+```bash
+npm install
+cp .env.example .env       # dann Supabase-URLs eintragen
+npx prisma db push          # Schema in DB anlegen
+npm run db:seed             # Beispieldaten einspielen
+npm run dev                 # http://localhost:3000
+```
+
+## Sicherheits-Hinweise
+
+- **Keine** Auth eingebaut → niemals ohne Auth ins öffentliche Internet stellen. Für Multi-User-Betrieb erst Auth implementieren.
+- Vertrauliche Gespräche enthalten sensible persönliche Daten. Bei produktivem Betrieb DSGVO beachten.
+- `.env` nie committen (steht bereits in `.gitignore`).
+
+## Was funktioniert bereits
+
+- Mehrere Teams anlegen/verwalten, Team-Umschalter, Team-gefilterte Ansichten
+- Kader anzeigen (sortierbar), Status inkl. Verletzungsdauer sichtbar
+- Spielerin anlegen (`/players/new`) und Stammdaten/Status bearbeiten (`/edit`)
+- Athletik-Tests (6er-Batterie) hinzufügen; Athletik-Seite sortierbar
+- Subjektive Coach-Eingaben im Profil: Coach-Score/Spielbewertung, Charakter, Gespräche
+- Vergleichen zwischen zwei Spielerinnen (6er-Batterie + Coach/Tore/Assists)
+- Scouting-Liste sortierbar + neue Spielerinnen hinzufügen
+
+## Was als nächstes sinnvoll wäre
+
+1. Scouting-Detailseite (`/scouting/[id]`) mit „Report hinzufügen"
+2. Auth via Supabase (Multi-User, vertrauliche Gespräche absichern)
+3. Radar-Chart auf Spielerprofil (Perzentile innerhalb des Teams)
+4. CSV-Export pro Spielerin / Team
+5. Trainingsplan-Modul (siehe oben)
+6. Anthropometrie-Eingabeformular im Profil
+
+## UI- und Zugriffs-Bausteine (Dez. 2026)
+- Zugriff: `src/lib/access.ts` (`denyTeam`, `denyPlayer`, `denyPlayerRecord`, `denyTeamRecord`, `allowedTeamWhere`) in jeder API-Route nutzen, bevor gelesen/geschrieben wird.
+- Zeilen-Aktionen: `RowMenu` („…“-Menü, Portal mit fester Position); Einträge als `<button className="menu-item">`.
+- Einklappbare Formulare: `Disclosure`.
+- Design-Klassen in `globals.css`: `page-title`, `card`, `stat-tile`, `btn`/`btn-primary`/`btn-ghost`/`btn-danger`, `icon-btn`, `chip-toggle`, `pill`, `menu-panel`. Modals: `fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm`.
+- Navigation: Desktop `MainNav`, Handy `MobileNav` (Tableiste unten + Bottom-Sheet).

@@ -1,0 +1,175 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color-scheme: light;
+}
+
+html, body {
+  background: #F5F4F0; /* helles, warmes Grau-Weiß */
+  color: #1D1B18;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+body {
+  overflow-x: hidden;
+}
+
+/* horizontale Scroll-Leiste optisch ausblenden (Mobil-Navi etc.) */
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@layer base {
+  /* gut sichtbarer, ruhiger Fokus-Ring (Bedienbarkeit/Accessibility) */
+  :focus-visible {
+    outline: 2px solid #C2583A;
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  h1 { letter-spacing: -0.015em; }
+  input[type='checkbox'], input[type='radio'] { accent-color: #C2583A; }
+  ::placeholder { color: #A39D93; opacity: 1; }
+}
+
+@layer components {
+  /* ---------- Seitenkopf ---------- */
+  .page-title {
+    @apply text-xl md:text-2xl font-semibold tracking-tight text-ink-primary;
+  }
+  .page-subtitle {
+    @apply text-sm text-ink-secondary mt-1 max-w-3xl;
+  }
+
+  /* ---------- Flächen ---------- */
+  .card {
+    @apply bg-bg-primary border border-border-tertiary rounded-2xl p-4 md:p-5 shadow-card;
+  }
+  .stat-tile {
+    @apply bg-bg-primary border border-border-tertiary rounded-2xl p-4 shadow-card;
+  }
+  .stat-label { @apply text-xs font-medium text-ink-secondary; }
+  .stat-value { @apply text-2xl md:text-[28px] font-semibold tracking-tight mt-1 tabular-nums; }
+  .stat-sub { @apply text-[11px] text-ink-tertiary mt-0.5; }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-sm font-medium rounded-lg
+           border border-border-tertiary bg-white text-ink-primary
+           hover:bg-bg-secondary hover:border-border-strong transition
+           active:scale-[0.98] select-none whitespace-nowrap;
+  }
+  .btn.text-xs { @apply h-8 px-3; }
+  .btn-primary {
+    @apply bg-accent text-white border-accent hover:bg-[#AE4C30] hover:border-[#AE4C30]
+           shadow-[0_4px_12px_-6px_rgba(194,88,58,0.6)];
+  }
+  .btn-ghost {
+    @apply bg-transparent border-transparent hover:bg-bg-secondary hover:border-transparent text-ink-secondary hover:text-ink-primary;
+  }
+  /* zerstörerische Aktionen (Löschen) klar abgesetzt */
+  .btn-danger {
+    @apply bg-transparent text-danger-text border-danger/40 hover:bg-danger-bg hover:border-danger/60;
+  }
+  .btn:disabled { @apply opacity-60 cursor-not-allowed active:scale-100; }
+  .icon-btn {
+    @apply inline-flex items-center justify-center w-8 h-8 rounded-lg text-ink-secondary
+           hover:bg-bg-secondary hover:text-ink-primary transition;
+  }
+
+  /* ---------- Formulare ---------- */
+  .input, .select, .textarea {
+    @apply w-full px-3 text-sm rounded-lg border border-border-tertiary bg-bg-input text-ink-primary outline-none transition
+           hover:border-border-strong focus:border-accent focus:ring-4 focus:ring-accent/15;
+  }
+  .input, .select { @apply h-10; }
+  .textarea { @apply py-2; }
+  .select {
+    @apply appearance-none pr-9 cursor-pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%2357524B' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+  }
+  .label {
+    @apply block text-xs font-medium text-ink-secondary mb-1.5;
+  }
+  .chip-toggle {
+    @apply inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border-tertiary text-xs
+           text-ink-secondary cursor-pointer select-none transition hover:border-border-strong;
+  }
+  .chip-toggle:has(input:checked) { @apply bg-accent-bg border-accent/50 text-accent-light font-medium; }
+
+  /* ---------- Status-Pills ---------- */
+  .pill {
+    @apply inline-flex items-center text-xs font-medium px-2.5 py-0.5 rounded-full bg-bg-secondary text-ink-secondary;
+  }
+  .pill-success { @apply bg-success-bg text-success-text; }
+  .pill-warn    { @apply bg-warn-bg text-warn-text; }
+  .pill-danger  { @apply bg-danger-bg text-danger-text; }
+  .pill-info    { @apply bg-accent-bg text-accent-light; }
+
+  .section-title { @apply text-[15px] font-semibold flex items-center gap-1.5 mb-3; }
+
+  /* ---------- Tabellen ---------- */
+  .table-list { @apply w-full text-sm; }
+  /* Standard links, aber mit Spezifität 0, damit text-right/center an der Zelle greift */
+  :where(.table-list th) { text-align: left; }
+  .table-list th {
+    @apply text-[11px] font-semibold uppercase tracking-wider text-ink-tertiary
+           border-b border-border-tertiary py-2.5 px-2;
+  }
+  .table-list td {
+    @apply py-3 px-2 border-b border-border-tertiary/70;
+    font-variant-numeric: tabular-nums;
+  }
+  .table-list tbody tr:last-child td { @apply border-b-0; }
+  .table-list tbody tr { @apply transition-colors; }
+  .table-list tbody tr:hover td { @apply bg-bg-secondary/60; }
+  /* Leere Tabelle: Kopfzeile ausblenden, nur ein ruhiger Hinweis */
+  .table-list:has(> tbody > tr:only-child > td[colspan]:only-child) thead { display: none; }
+  .table-list > tbody > tr:only-child > td[colspan]:only-child {
+    @apply rounded-xl border border-dashed border-border-strong bg-bg-base/60 py-8 text-center text-sm text-ink-secondary;
+  }
+  .table-list > tbody > tr:only-child:hover > td[colspan]:only-child { @apply bg-bg-base/60; }
+
+  /* ---------- Menüs / Dialoge ---------- */
+  .menu-panel {
+    @apply rounded-xl border border-border-tertiary bg-bg-elevated shadow-pop p-1;
+  }
+  .menu-item {
+    @apply block w-full text-left px-3 py-2 rounded-lg text-sm text-ink-primary hover:bg-bg-secondary transition-colors;
+  }
+  .menu-sep { @apply my-1 border-t border-border-tertiary; }
+}
+
+@keyframes pitchIn {
+  from { opacity: 0; transform: rotateX(34deg) scale(0.96); }
+  to   { opacity: 1; }
+}
+.lineup-pitch {
+  animation: pitchIn 0.6s ease-out both;
+  transition: transform 0.35s ease;
+}
+.lineup-pitch:hover {
+  transform: rotateX(9deg) !important;
+}
+@keyframes sheetIn {
+  from { transform: translateY(16px); opacity: 0; }
+  to   { transform: none; opacity: 1; }
+}
+.sheet-in { animation: sheetIn 0.18s ease-out both; }
+
+@media print {
+  /* Druck bleibt hell/lesbar, auch wenn der Bildschirm Dark Mode nutzt */
+  html, body { background: #ffffff !important; color: #141413 !important; background-image: none !important; }
+  .card { background: #ffffff !important; border-color: #d8d6cf !important; box-shadow: none !important; }
+  .text-ink-primary { color: #141413 !important; }
+  .text-ink-secondary { color: #3f3e3a !important; }
+  .text-ink-tertiary { color: #6b6a64 !important; }
+  .table-list th, .table-list td { border-color: #d8d6cf !important; }
+  .table-list tbody tr:hover td { background: transparent !important; }
+  .lineup-pitch { transform: none !important; animation: none; }
+  .no-print { display: none !important; }
+}

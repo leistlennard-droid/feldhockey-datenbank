@@ -1,0 +1,50 @@
+import { NextResponse } from 'next/server'
+import { prisma } from '@/lib/prisma'
+import { z } from 'zod'
+import { apiErrorMessage } from '@/lib/apiError'
+
+// Saison ist optional: leer/fehlend → null (Mannschaft ohne Saison).
+const optionalSeason = z
+  .string()
+  .trim()
+  .nullish()
+  .transform((v) => (v ? v : null))
+
+const TeamSchema = z.object({
+  name: z.string().trim().min(1),
+  season: optionalSeason,
+  category: z.string().trim().min(1),
+  seasonType: z.enum(['FELD', 'HALLE']).default('FELD'),
+})
+
+export async function GET() {
+  const teams = await prisma.team.findMany({
+    orderBy: [{ category: 'asc' }, { seasonType: 'asc' }, { name: 'asc' }],
+    include: { _count: { select: { players: true } } },
+  })
+  return NextResponse.json(teams)
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json()
+    const data = TeamSchema.parse(body)
+    // Der Unique-Index greift bei leerer Saison nicht (NULL ≠ NULL) → selbst prüfen.
+    if (data.season === null) {
+      const dup = await prisma.team.findFirst({
+        where: { category: data.category, name: data.name, seasonType: data.seasonType, season: null },
+        select: { id: true },
+      })
+      if (dup) {
+        return NextResponse.json(
+          { error: 'Diese Mannschaft gibt es ohne Saison bereits.' },
+          { status: 400 },
+        )
+      }
+    }
+    const created = await prisma.team.create({ data })
+    return NextResponse.json(created, { status: 201 })
+  } catch (e: any) {
+    return NextResponse.json({ error: apiErrorMessage(e) }, { status: 400 })
+  }
+}
