@@ -16,7 +16,7 @@ const COLUMNS = [
 const VIEW_KEY = 'hub.scoutingView'
 
 // Scouting als Liste (Big Board) oder als Pipeline-Board zum Verschieben
-export function ScoutingViews({ rows, showTeam }: { rows: ScoutingRow[]; showTeam: boolean }) {
+export function ScoutingViews({ rows, showTeam, canEdit = true }: { rows: ScoutingRow[]; showTeam: boolean; canEdit?: boolean }) {
   const [view, setView] = useState<'list' | 'board'>('list')
   useEffect(() => {
     const v = localStorage.getItem(VIEW_KEY)
@@ -42,12 +42,12 @@ export function ScoutingViews({ rows, showTeam }: { rows: ScoutingRow[]; showTea
           </button>
         ))}
       </div>
-      {view === 'list' ? <ScoutingTable rows={rows} showTeam={showTeam} /> : <ScoutingBoard rows={rows} showTeam={showTeam} />}
+      {view === 'list' ? <ScoutingTable rows={rows} showTeam={showTeam} /> : <ScoutingBoard rows={rows} showTeam={showTeam} canEdit={canEdit} />}
     </div>
   )
 }
 
-function ScoutingBoard({ rows, showTeam }: { rows: ScoutingRow[]; showTeam: boolean }) {
+function ScoutingBoard({ rows, showTeam, canEdit }: { rows: ScoutingRow[]; showTeam: boolean; canEdit: boolean }) {
   const router = useRouter()
   const [local, setLocal] = useState(rows)
   const [over, setOver] = useState<string | null>(null)
@@ -82,7 +82,7 @@ function ScoutingBoard({ rows, showTeam }: { rows: ScoutingRow[]; showTeam: bool
               key={status}
               data-column={status}
               className={`snap-start shrink-0 w-64 lg:w-auto rounded-xl p-2 transition ${over === status ? 'bg-accent-bg' : 'bg-bg-secondary/60'}`}
-              onDragOver={(e) => { e.preventDefault(); setOver(status) }}
+              onDragOver={(e) => { if (!canEdit) return; e.preventDefault(); setOver(status) }}
               onDragLeave={() => setOver((o) => (o === status ? null : o))}
               onDrop={(e) => {
                 e.preventDefault()
@@ -99,9 +99,9 @@ function ScoutingBoard({ rows, showTeam }: { rows: ScoutingRow[]; showTeam: bool
                 {items.map((r) => (
                   <div
                     key={r.id}
-                    draggable
+                    draggable={canEdit}
                     onDragStart={(e) => e.dataTransfer.setData('text/plain', r.id)}
-                    className="rounded-lg bg-bg-primary border border-border-tertiary p-2.5 text-sm shadow-sm cursor-grab active:cursor-grabbing"
+                    className={`rounded-lg bg-bg-primary border border-border-tertiary p-2.5 text-sm shadow-sm ${canEdit ? 'cursor-grab active:cursor-grabbing' : ''}`}
                   >
                     <Link href={`/scouting/${r.id}`} className="font-medium hover:underline">{r.name}</Link>
                     <div className="text-xs text-ink-secondary">
@@ -113,10 +113,10 @@ function ScoutingBoard({ rows, showTeam }: { rows: ScoutingRow[]; showTeam: bool
                         {showTeam && r.team ? ` · ${r.team.split(' · ')[0]}` : ''}
                       </span>
                       <span className="flex gap-0.5">
-                        {ci > 0 && (
+                        {canEdit && ci > 0 && (
                           <button type="button" className="icon-btn w-6 h-6" aria-label={`nach ${COLUMNS[ci - 1][1]}`} onClick={() => move(r.id, COLUMNS[ci - 1][0])}>‹</button>
                         )}
-                        {ci < COLUMNS.length - 1 && (
+                        {canEdit && ci < COLUMNS.length - 1 && (
                           <button type="button" className="icon-btn w-6 h-6" aria-label={`nach ${COLUMNS[ci + 1][1]}`} onClick={() => move(r.id, COLUMNS[ci + 1][0])}>›</button>
                         )}
                       </span>

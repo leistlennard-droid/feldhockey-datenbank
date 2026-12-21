@@ -1,3 +1,4 @@
+import { ResetTeamSelection } from '@/components/ResetTeamSelection'
 import './globals.css'
 import type { Metadata, Viewport } from 'next'
 import Link from 'next/link'
@@ -41,6 +42,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="de">
       <body>
+        {selectedId && !selected && <ResetTeamSelection />}
         <header className="no-print sticky top-0 z-40 border-b border-border-tertiary bg-white/85 backdrop-blur-lg">
           <div className="max-w-7xl mx-auto px-4 h-14 md:h-16 flex items-center gap-3">
             <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0 shrink-0">

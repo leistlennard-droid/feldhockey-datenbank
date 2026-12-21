@@ -297,7 +297,11 @@ export default async function DashboardPage() {
                 {c.player.firstName} {c.player.lastName}
               </Link>
               <span className="text-ink-secondary"> · {formatDate(c.date)} · {topicLabel(c.topic)}</span>
-              <div className="text-ink-secondary">{c.summary}</div>
+              {c.confidential ? (
+                <div className="text-ink-tertiary italic">vertraulich, Inhalt im Profil</div>
+              ) : (
+                <div className="text-ink-secondary">{c.summary}</div>
+              )}
             </div>
           ))}
           {recent.length === 0 && <p className="text-sm text-ink-secondary">Noch keine Gespräche erfasst.</p>}

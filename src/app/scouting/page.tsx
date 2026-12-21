@@ -20,7 +20,8 @@ const TIER_W: Record<string, number> = { SOFORT: 0, PERSPEKTIVE: 1, BEOBACHTEN: 
 const FUNNEL = ['OBSERVING', 'CONTACT', 'TALKING', 'OFFER_MADE', 'SIGNED'] as const
 
 export default async function ScoutingPage() {
-  if (!(await getPerms()).SCOUTING.view) return <NoAccess area="Scouting" />
+  const perms = await getPerms()
+  if (!perms.SCOUTING.view) return <NoAccess area="Scouting" />
   const selectedTeamId = getSelectedTeamId()
   const allTeams = await getTeams()
   const teams = allTeams.filter((t) => !t.archived)
@@ -194,7 +195,7 @@ export default async function ScoutingPage() {
             defaultTeamId={selectedTeamId}
           />
         </div>
-        <ScoutingViews rows={rows} showTeam={!selectedTeam} />
+        <ScoutingViews rows={rows} showTeam={!selectedTeam} canEdit={perms.SCOUTING.edit} />
       </div>
     </div>
   )
