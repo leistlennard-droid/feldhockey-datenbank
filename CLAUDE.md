@@ -223,3 +223,10 @@ npm run dev                 # http://localhost:3000
 - Positions-Badges sind neutral (keine Ampelfarben).
 - Navigation: Heute · Kader (Kader, Verletzungen, Abwesenheiten, Gespräche) · Training · Spieltag · Leistung (Athletik, Entwicklung, Vergleich) · Scouting · Benutzer-Menü. Desktop-Navigation ab `lg`, darunter die Tableiste unten (Scouting dort unter „Mehr“).
 - Kader-Tabelle: Umschalter kompakt/komfortabel (`SortableTable` Prop `compact`, gemerkt in localStorage).
+
+## Startseite & Spieltag (Paket D, Dez. 2026)
+- `/dashboard` heißt „Heute“: Kennzahlen oben (Verfügbar, Eingeschränkt/fehlt, Nächster Termin, Offene Aufgaben), darunter Bausteine.
+- Bausteine stehen in `src/lib/dashboard.ts` (`WIDGETS`, `roleTemplate`). Jede Person kann sie über „Dashboard anpassen“ (`DashboardGrid`) ein-/ausblenden und sortieren; gespeichert in `User.dashboardLayout` (JSON) über `/api/account/dashboard`, ohne Benutzerzeile im Cookie `hub.dashboard`.
+- Neuen Baustein ergänzen = Eintrag in `WIDGETS` + Rendering in `dashboard/page.tsx`.
+- Cron `/api/cron/daily` erinnert per Push an Rückkehrtermine (`expectedReturn` = heute).
+- „Spiel abschließen“ auf `/lineups/[id]` (`GameWrapUp`) bewertet alle Aufgestellten auf einmal über `/api/game-stats/bulk`; Einträge mit gleichem Datum + Gegner werden übersprungen.

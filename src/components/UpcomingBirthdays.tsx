@@ -11,7 +11,7 @@ type Row = {
   today: boolean
 }
 
-export function UpcomingBirthdays() {
+export function UpcomingBirthdays({ alwaysShow = false }: { alwaysShow?: boolean }) {
   const [list, setList] = useState<Row[] | null>(null)
 
   useEffect(() => {
@@ -21,7 +21,14 @@ export function UpcomingBirthdays() {
       .catch(() => setList([]))
   }, [])
 
-  if (list === null || list.length === 0) return null
+  if (list === null || (list.length === 0 && !alwaysShow)) return null
+  if (list.length === 0)
+    return (
+      <div className="card">
+        <h3 className="section-title">Geburtstage</h3>
+        <p className="text-sm text-ink-tertiary">Keine Geburtstage in den nächsten 7 Tagen.</p>
+      </div>
+    )
 
   return (
     <div className="card mb-4">

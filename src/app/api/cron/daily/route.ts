@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import webpush from 'web-push'
 import { buildBackup } from '@/lib/backup'
+import { notifyByRoleTeam } from '@/lib/push'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -21,6 +22,33 @@ async function pruneAudits(): Promise<Record<string, number>> {
     return { auditPrunedPlayer: pa.count, auditPrunedScouting: sa.count }
   } catch {
     return { auditPrunedPlayer: 0, auditPrunedScouting: 0 }
+  }
+}
+
+// Erinnerung: geplante Rückkehr ist heute → Trainerstab/Physio sollen bestätigen
+// oder die Prognose verlängern (Ausfall bleibt sonst als „überfällig“ stehen).
+async function remindPlannedReturns(y: number, m: number, d: number): Promise<number> {
+  try {
+    const start = new Date(Date.UTC(y, m - 1, d))
+    const end = new Date(Date.UTC(y, m - 1, d + 1))
+    const due = await prisma.absence.findMany({
+      where: { actualReturn: null, expectedReturn: { gte: start, lt: end } },
+      include: { player: { select: { id: true, firstName: true, lastName: true, teamId: true, status: true } } },
+    })
+    let sent = 0
+    for (const a of due) {
+      if (a.player.status === 'INACTIVE') continue
+      const r = await notifyByRoleTeam(['ADMIN', 'COACH', 'PHYSIO'], a.player.teamId, {
+        title: 'Rückkehr heute geplant',
+        body: `Ist ${a.player.firstName} ${a.player.lastName} wieder verfügbar? Im Hub bestätigen oder verlängern.`,
+        url: `/players/${a.player.id}?tab=gesundheit`,
+        tag: `return-${a.id}`,
+      })
+      sent += r.sent
+    }
+    return sent
+  } catch {
+    return 0
   }
 }
 
@@ -111,6 +139,7 @@ export async function GET(req: Request) {
 
   const backup = await runBackup()
   const auditPrune = await pruneAudits()
+  const returnReminders = await remindPlannedReturns(tYear, tMonth, tDay)
 
   if (birthdays.length === 0) {
     return NextResponse.json({
@@ -119,6 +148,7 @@ export async function GET(req: Request) {
       sent: 0,
       ...backup,
       ...auditPrune,
+      returnReminders,
     })
   }
 
@@ -198,6 +228,7 @@ export async function GET(req: Request) {
     birthdays: birthdays.length,
     names: birthdays.map(nameOf),
     sent,
+    returnReminders,
     pruned,
     ...backup,
     ...auditPrune,

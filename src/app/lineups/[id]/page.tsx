@@ -14,6 +14,8 @@ import {
   type SquadPlayer,
 } from '@/lib/lineup'
 import { EditLineupButton } from '@/components/EditLineupButton'
+import { GameWrapUp } from '@/components/GameWrapUp'
+import { getSession, canEdit } from '@/lib/session'
 import { NotesThread } from '@/components/NotesThread'
 import type { LineupInitial } from '@/components/LineupEditor'
 
@@ -121,6 +123,16 @@ export default async function LineupViewPage({ params }: { params: { id: string 
             roster={roster}
           />
           <PrintButton />
+          {canEdit(getSession()) && (
+            <GameWrapUp
+              date={lineup.date.toISOString()}
+              opponent={lineup.opponent}
+              players={ids
+                .map((id) => players.find((p) => p.id === id))
+                .filter((p): p is (typeof players)[number] => !!p)
+                .map((p) => ({ id: p.id, name: `${p.firstName} ${p.lastName}`, jersey: p.jerseyNumber }))}
+            />
+          )}
         </div>
       </div>
 

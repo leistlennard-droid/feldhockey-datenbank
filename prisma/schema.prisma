@@ -181,6 +181,8 @@ model User {
   isActive       Boolean  @default(true)
   lastLoginAt    DateTime?
   createdAt      DateTime @default(now())
+  // Eigenes Dashboard: { order: string[], hidden: string[] } (null = Vorlage der Rolle)
+  dashboardLayout Json?
 
   conversationsLed Conversation[]   @relation("LedBy")
   scoutingReports  ScoutingReport[]
