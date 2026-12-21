@@ -25,6 +25,9 @@ model Team {
   seasonType SeasonType @default(FELD) // Feld- vs. Hallensaison
   archived   Boolean    @default(false) // archiviert = aus Auswahl/Switcher ausgeblendet
   color      String?    // Erkennungsfarbe der Mannschaft (Hex), z.B. "#4A6A8C"
+  // Jugend: Jahrgänge dieser Mannschaft (z.B. 2014–2015), gesetzt vom Saisonwechsel
+  birthYearFrom Int?
+  birthYearTo   Int?
   // Kader-Tabelle: welche Spalten für dieses Team angezeigt werden
   showSubTeam       Boolean @default(true)
   showTrainingGroup Boolean @default(true)

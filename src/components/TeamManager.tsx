@@ -13,6 +13,8 @@ type Team = {
   seasonType: string
   archived?: boolean
   color?: string | null
+  birthYearFrom?: number | null
+  birthYearTo?: number | null
   showSubTeam?: boolean
   showTrainingGroup?: boolean
   showCoachScore?: boolean
@@ -272,6 +274,7 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
                       </div>
                       <div className="text-xs text-ink-secondary">
                         {t.name} · {seasonTypeLabel(t.seasonType)} · {t.season ?? <span className="italic text-ink-tertiary">ohne Saison</span>}
+                        {t.birthYearFrom && ` · Jg. ${t.birthYearFrom}/${t.birthYearTo}`}
                       </div>
                     </div>
                     <div className="text-right text-xs text-ink-secondary shrink-0">
@@ -352,6 +355,7 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
                     </td>
                     <td className={t.season ? 'text-ink-secondary' : 'text-ink-tertiary italic'}>
                       {t.season ?? 'ohne Saison'}
+                      {t.birthYearFrom && <span className="text-ink-tertiary"> · Jg. {t.birthYearFrom}/{t.birthYearTo}</span>}
                     </td>
                     <td className="text-right">{t._count?.players ?? 0}</td>
                     <td className="text-right">{t._count?.scoutingTargets ?? 0}</td>

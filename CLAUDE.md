@@ -230,3 +230,9 @@ npm run dev                 # http://localhost:3000
 - Neuen Baustein ergänzen = Eintrag in `WIDGETS` + Rendering in `dashboard/page.tsx`.
 - Cron `/api/cron/daily` erinnert per Push an Rückkehrtermine (`expectedReturn` = heute).
 - „Spiel abschließen“ auf `/lineups/[id]` (`GameWrapUp`) bewertet alle Aufgestellten auf einmal über `/api/game-stats/bulk`; Einträge mit gleichem Datum + Gegner werden übersprungen.
+
+## Saisonwechsel Jugend & Scouting-Pipeline (Paket E, Dez. 2026)
+- Assistent `/teams/neue-saison` (`SeasonWizard`, nur Admin): wählt Quellsaison + Feld/Halle, ordnet jede Spielerin per Jahrgang der neuen Altersklasse zu (`lib/season.ts`: `parseCategory`, `ageClassFor`, `birthYearsFor`; Regel per „Jahrgangsregel“ ±1 verschiebbar), je Altersklasse 1–3 Mannschaften (.1/.2/.3), Hochspielen und Wechsel in bestehende Mannschaften per Auswahl.
+- `/api/seasons/rollover` legt alles in einer Transaktion an: neue Teams mit `Team.birthYearFrom/To`, Spielerinnen verschieben (Audit, `TeamMembership`, Rückennummer bei Konflikt entfernen), Trainer-Zugriff (`User.allowedTeamIds`) von den alten auf die neuen Teams übertragen, alte Teams archivieren. Daten (Tests, Gespräche, Verletzungen) hängen an der Spielerin und wandern mit; teambezogene Daten (Aufstellungen, Testtage) bleiben beim archivierten Team.
+- Jugend erkennt der Assistent an Kategorien wie `wU12`, `mU14.2`. Erwachsenen-Teams nur, wenn angehakt.
+- Scouting: Umschalter Liste/Pipeline (`ScoutingViews` in `ScoutingBoard.tsx`, gemerkt in localStorage `hub.scoutingView`). Karten per Ziehen oder ‹ › verschieben, PATCH `/api/scouting/[id]` mit `status` (Audit läuft mit).

@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { getTeams } from '@/lib/team'
 import { TeamManager } from '@/components/TeamManager'
 import { SpondImport } from '@/components/SpondImport'
@@ -11,8 +12,13 @@ export default async function TeamsPage() {
 
   return (
     <div>
-      <h1 className="page-title mb-1">Mannschaften</h1>
-      <p className="page-subtitle mb-5">Mannschaften anlegen und bearbeiten. Die Saison ist optional.</p>
+      <div className="flex flex-wrap items-start justify-between gap-2 mb-5">
+        <div>
+          <h1 className="page-title mb-1">Mannschaften</h1>
+          <p className="page-subtitle">Mannschaften anlegen und bearbeiten. Die Saison ist optional.</p>
+        </div>
+        {admin && <Link href="/teams/neue-saison" className="btn">Neue Saison anlegen</Link>}
+      </div>
 
       <TeamManager teams={teams} canDelete={admin} />
 

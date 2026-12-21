@@ -100,6 +100,7 @@ body {
            text-ink-secondary cursor-pointer select-none transition hover:border-border-strong;
   }
   .chip-toggle:has(input:checked) { @apply bg-accent-bg border-accent/50 text-accent-light font-medium; }
+  .chip-toggle[aria-pressed="true"] { @apply bg-accent-bg border-accent/50 text-accent-light font-medium; }
 
   /* ---------- Status-Pills ---------- */
   .pill {

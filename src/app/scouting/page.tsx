@@ -8,7 +8,8 @@ import {
   teamLabel,
 } from '@/lib/labels'
 import { getSelectedTeamId, getTeams, playerTeamWhere, scoutingTeamWhere } from '@/lib/team'
-import { ScoutingTable, type ScoutingRow } from '@/components/ScoutingTable'
+import { type ScoutingRow } from '@/components/ScoutingTable'
+import { ScoutingViews } from '@/components/ScoutingBoard'
 import { NewScoutingTargetForm } from '@/components/NewScoutingTargetForm'
 import { getPerms } from '@/lib/permissions'
 import { NoAccess } from '@/components/NoAccess'
@@ -193,7 +194,7 @@ export default async function ScoutingPage() {
             defaultTeamId={selectedTeamId}
           />
         </div>
-        <ScoutingTable rows={rows} showTeam={!selectedTeam} />
+        <ScoutingViews rows={rows} showTeam={!selectedTeam} />
       </div>
     </div>
   )
