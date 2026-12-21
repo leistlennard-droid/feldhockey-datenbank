@@ -559,3 +559,8 @@ export const EXERCISE_CATEGORIES = [
   'Spielform',
   'Sonstiges',
 ] as const
+
+// Gedämpfte Mannschaftsfarben (Punkt im Team-Umschalter, Listen, Profil)
+export const TEAM_COLORS = [
+  '#4A6A8C', '#5B7F5E', '#5B5BA6', '#84577A', '#8A6A3E', '#2E7C7C', '#A0503C', '#6B7280',
+] as const

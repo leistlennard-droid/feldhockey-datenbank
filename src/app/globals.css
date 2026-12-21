@@ -125,6 +125,8 @@ body {
     font-variant-numeric: tabular-nums;
   }
   .table-list tbody tr:last-child td { @apply border-b-0; }
+  .table-compact td { @apply py-1.5; }
+  .table-compact .pill { @apply py-0; }
   .table-list tbody tr { @apply transition-colors; }
   .table-list tbody tr:hover td { @apply bg-bg-secondary/60; }
   /* Leere Tabelle: Kopfzeile ausblenden, nur ein ruhiger Hinweis */

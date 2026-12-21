@@ -24,6 +24,7 @@ model Team {
   category   String     // z.B. "Damen 1", "wU12.1", "wU12.2"
   seasonType SeasonType @default(FELD) // Feld- vs. Hallensaison
   archived   Boolean    @default(false) // archiviert = aus Auswahl/Switcher ausgeblendet
+  color      String?    // Erkennungsfarbe der Mannschaft (Hex), z.B. "#4A6A8C"
   // Kader-Tabelle: welche Spalten für dieses Team angezeigt werden
   showSubTeam       Boolean @default(true)
   showTrainingGroup Boolean @default(true)

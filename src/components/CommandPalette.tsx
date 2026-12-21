@@ -145,17 +145,17 @@ export function CommandPalette({ isAdmin = false, hiddenHrefs = [] }: { isAdmin?
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="hidden md:inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-border-tertiary bg-white text-sm text-ink-tertiary hover:border-border-strong transition w-44 lg:w-56"
+        className="hidden lg:inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-border-tertiary bg-white text-sm text-ink-tertiary hover:border-border-strong transition w-36 xl:w-52"
         aria-label="Suchen und Aktionen"
       >
         <SearchIcon />
         <span className="flex-1 text-left">Suchen …</span>
-        <kbd className="text-[10px] font-medium text-ink-tertiary border border-border-tertiary rounded px-1.5 py-0.5">
+        <kbd className="hidden xl:inline text-[10px] font-medium text-ink-tertiary border border-border-tertiary rounded px-1.5 py-0.5">
           {isMac ? '⌘K' : 'Strg K'}
         </kbd>
       </button>
       {/* Handy: Symbol */}
-      <button type="button" onClick={() => setOpen(true)} className="md:hidden icon-btn w-10 h-10" aria-label="Suchen und Erfassen">
+      <button type="button" onClick={() => setOpen(true)} className="lg:hidden icon-btn w-10 h-10" aria-label="Suchen und Erfassen">
         <SearchIcon />
       </button>
 

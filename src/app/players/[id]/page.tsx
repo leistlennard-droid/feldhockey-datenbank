@@ -280,6 +280,9 @@ export default async function PlayerPage({
                 )}
               </h1>
               <div className="text-sm text-ink-secondary">
+                {player.team.color && (
+                  <span className="inline-block w-2.5 h-2.5 rounded-full mr-1.5 align-middle" style={{ backgroundColor: player.team.color }} aria-hidden="true" />
+                )}
                 {teamLabel(player.team)}
                 {player.subTeam && <> · <span className="font-medium text-ink-primary">{player.subTeam}</span></>}
                 {' · '}{positionLabel(player.position)}

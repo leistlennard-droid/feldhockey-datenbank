@@ -62,16 +62,8 @@ export type VisibleColumns = {
   coachScore?: boolean
 }
 
-const positionColor: Record<string, string> = {
-  GK: 'bg-warn-bg text-warn-text',
-  IV: 'bg-success-bg text-success-text',
-  AV: 'bg-success-bg text-success-text',
-  V: 'bg-success-bg text-success-text',
-  MID: 'bg-accent-bg text-accent',
-  MS: 'bg-danger-bg text-danger-text',
-  AS: 'bg-danger-bg text-danger-text',
-  ST: 'bg-danger-bg text-danger-text',
-}
+// Positionen bewusst neutral (keine Ampelfarben — die sind dem Status vorbehalten)
+const positionColor: Record<string, string> = {}
 
 const statusColor: Record<string, string> = {
   AVAILABLE: 'pill-success',
@@ -167,6 +159,12 @@ export function KaderTable({
   }, [rows, q, pos, corner, onlyAttention, sub, tg, year, stat])
 
   const [showFilters, setShowFilters] = useState(false)
+  // Zeilendichte: kompakt zeigt ~doppelt so viele Spielerinnen pro Bildschirm (pro Browser gemerkt)
+  const [compact, setCompact] = useState(false)
+  useEffect(() => { setCompact(localStorage.getItem('hub.kaderCompact') === '1') }, [])
+  function toggleCompact() {
+    setCompact((c) => { localStorage.setItem('hub.kaderCompact', c ? '0' : '1'); return !c })
+  }
 
   const attentionCount = useMemo(() => rows.filter((r) => r.needsAttention).length, [rows])
 
@@ -252,12 +250,14 @@ export function KaderTable({
       label: '',
       sortable: false,
       render: (r) => (
+        <span className={r.needsAttention ? '' : 'md:opacity-0 md:group-hover/row:opacity-100 focus-within:opacity-100 transition-opacity'}>
         <PlayerAttentionAction
           playerId={r.id}
           playerName={`${r.firstName} ${r.lastName}`}
           needsAttention={r.needsAttention}
           attentionNote={r.attentionNote}
         />
+        </span>
       ),
     },
     {
@@ -301,7 +301,7 @@ export function KaderTable({
       label: 'Pos.',
       value: (r) => r.position,
       render: (r) => (
-        <span className={`text-xs px-2 py-0.5 rounded ${positionColor[r.position] ?? ''}`}>
+        <span className={`text-xs font-medium px-2 py-0.5 rounded bg-bg-secondary text-ink-secondary ${positionColor[r.position] ?? ''}`}>
           {positionShort(r.position)}
         </span>
       ),
@@ -318,7 +318,7 @@ export function KaderTable({
             {r.cornerRoles.map((c) => (
               <span
                 key={c.jobId}
-                className={`text-[10px] px-1.5 py-0.5 rounded ${c.side === 'OFFENSE' ? 'bg-danger-bg text-danger-text' : 'bg-success-bg text-success-text'}`}
+                className={`text-[10px] px-1.5 py-0.5 rounded border ${c.side === 'OFFENSE' ? 'border-area-spieltag/30 text-area-spieltag' : 'border-area-kader/30 text-area-kader'}`}
                 title={`${c.side === 'OFFENSE' ? 'Offensiv' : 'Defensiv'}: ${c.name} · Rang ${c.rank}`}
               >
                 {c.name} <span className="opacity-70">{c.rank}</span>
@@ -454,6 +454,20 @@ export function KaderTable({
         <span className="text-xs text-ink-secondary ml-auto">
           {filtered.length} von {rows.length}
         </span>
+        <button
+          type="button"
+          className="icon-btn hidden md:inline-flex"
+          onClick={toggleCompact}
+          title={compact ? 'Komfortable Zeilen' : 'Kompakte Zeilen'}
+          aria-label={compact ? 'Komfortable Zeilen' : 'Kompakte Zeilen'}
+          aria-pressed={compact}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+            {compact
+              ? <path d="M4 6h16M4 12h16M4 18h16" />
+              : <path d="M4 5h16M4 9h16M4 13h16M4 17h16M4 21h16" />}
+          </svg>
+        </button>
         {showFilters && (
           <div className="w-full flex flex-wrap gap-2">
             {birthYears.length > 1 && (
@@ -594,6 +608,7 @@ export function KaderTable({
         onRowClick={(r) => router.push(`/players/${r.id}`)}
         rowClassName={(r) => (r.needsAttention ? 'bg-danger-bg/40 hover:!bg-danger-bg/60' : '')}
         emptyText="Keine Spielerinnen für diese Filter."
+        compact={compact}
       />
 
       {showLineup && (

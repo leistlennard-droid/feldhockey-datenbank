@@ -17,6 +17,7 @@ const TeamPatchSchema = z.object({
   category: z.string().trim().min(1).optional(),
   seasonType: z.enum(['FELD', 'HALLE']).optional(),
   archived: z.boolean().optional(),
+  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).nullable().optional(),
   showSubTeam: z.boolean().optional(),
   showTrainingGroup: z.boolean().optional(),
   showCoachScore: z.boolean().optional(),

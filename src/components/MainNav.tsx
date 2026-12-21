@@ -36,6 +36,11 @@ const I = {
       <path d="m15 15 5.5 5.5" />
     </>
   ),
+  performance: (
+    <>
+      <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+    </>
+  ),
   more: (
     <>
       <circle cx="5" cy="12" r="1.4" />
@@ -56,18 +61,16 @@ function Icon({ children }: { children: ReactNode }) {
 
 export function groups(isAdmin: boolean): Group[] {
   return [
-    { key: 'dash', label: 'Dashboard', icon: I.home, items: [{ href: '/dashboard', label: 'Dashboard' }] },
+    { key: 'heute', label: 'Heute', icon: I.home, items: [{ href: '/dashboard', label: 'Heute', hint: 'Dashboard' }] },
     {
       key: 'kader',
       label: 'Kader',
       icon: I.team,
       items: [
         { href: '/', label: 'Kader', hint: 'Alle Spielerinnen der Mannschaft' },
-        { href: '/development', label: 'Entwicklung', hint: 'Verläufe & Fortschritt' },
-        { href: '/compare', label: 'Vergleich', hint: 'Zwei Spielerinnen nebeneinander' },
-        { href: '/conversations', label: 'Gespräche', hint: 'Gesprächsprotokolle' },
         { href: '/injuries', label: 'Verletzungen', hint: 'Ausfälle & Reha' },
         { href: '/availability', label: 'Abwesenheiten', hint: 'Urlaub, Arbeit, Schule' },
+        { href: '/conversations', label: 'Gespräche', hint: 'Gesprächsprotokolle' },
       ],
     },
     {
@@ -77,10 +80,19 @@ export function groups(isAdmin: boolean): Group[] {
       items: [
         { href: '/training', label: 'Saisonplanung', hint: 'Phasen, Termine, Einheiten' },
         { href: '/training/uebungen', label: 'Übungs-Bibliothek' },
-        { href: '/athletic', label: 'Athletik', hint: 'Testbatterie & Ergebnisse' },
       ],
     },
     { key: 'spieltag', label: 'Spieltag', icon: I.matchday, items: [{ href: '/lineups', label: 'Aufstellungen' }] },
+    {
+      key: 'leistung',
+      label: 'Leistung',
+      icon: I.performance,
+      items: [
+        { href: '/athletic', label: 'Athletik', hint: 'Testbatterie & Ergebnisse' },
+        { href: '/development', label: 'Entwicklung', hint: 'Verläufe & Fortschritt' },
+        { href: '/compare', label: 'Vergleich', hint: 'Zwei Spielerinnen nebeneinander' },
+      ],
+    },
     { key: 'scouting', label: 'Scouting', icon: I.scouting, items: [{ href: '/scouting', label: 'Scouting · Big Board' }] },
     {
       key: 'admin',
@@ -95,6 +107,26 @@ export function groups(isAdmin: boolean): Group[] {
       ],
     },
   ]
+}
+
+// Bereichsfarbe je Navigationsgruppe (nur Orientierung, nie Status)
+export const AREA_DOT: Record<string, string> = {
+  heute: 'bg-area-heute',
+  kader: 'bg-area-kader',
+  training: 'bg-area-training',
+  spieltag: 'bg-area-spieltag',
+  leistung: 'bg-area-leistung',
+  scouting: 'bg-area-scouting',
+  admin: 'bg-area-verwaltung',
+}
+const AREA_TEXT: Record<string, string> = {
+  heute: 'text-area-heute',
+  kader: 'text-area-kader',
+  training: 'text-area-training',
+  spieltag: 'text-area-spieltag',
+  leistung: 'text-area-leistung',
+  scouting: 'text-area-scouting',
+  admin: 'text-area-verwaltung',
 }
 
 function isActiveHref(pathname: string, href: string): boolean {
@@ -127,17 +159,19 @@ export function MainNav({ isAdmin = false, userName = null, hiddenHrefs = [] }: 
   useEffect(() => setOpen(null), [pathname])
 
   return (
-    <nav className="hidden md:flex items-center gap-0.5 text-sm" aria-label="Hauptnavigation">
+    <nav className="hidden lg:flex items-center gap-0.5 text-sm" aria-label="Hauptnavigation">
       {GROUPS.map((g) => {
         const activeHref = activeItemHref(pathname, g.items)
         const active = !!activeHref
         const base = `whitespace-nowrap px-3 h-9 inline-flex items-center gap-1 rounded-lg transition-colors ${
           active ? 'bg-bg-secondary text-ink-primary' : 'text-ink-secondary hover:text-ink-primary hover:bg-bg-secondary/60'
         }`
+        const dot = active ? <span className={`w-1.5 h-1.5 rounded-full ${AREA_DOT[g.key]}`} aria-hidden="true" /> : null
         if (g.items.length === 1) {
           const it = g.items[0]
           return (
             <Link key={g.key} href={it.href} className={base} aria-current={active ? 'page' : undefined}>
+              {dot}
               {g.label}
             </Link>
           )
@@ -156,6 +190,7 @@ export function MainNav({ isAdmin = false, userName = null, hiddenHrefs = [] }: 
               onClick={() => setOpen(isOpen ? null : g.key)}
               aria-expanded={isOpen}
             >
+              {dot}
               {g.key === 'admin' && userName ? userName : g.label}
               <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" className="opacity-60">
                 <path d="M3 4.5l3 3 3-3" />
@@ -196,7 +231,12 @@ export function MainNav({ isAdmin = false, userName = null, hiddenHrefs = [] }: 
 export function MobileNav({ isAdmin = false, userName = null, hiddenHrefs = [] }: NavProps) {
   const pathname = usePathname() ?? '/'
   const [sheet, setSheet] = useState<string | null>(null)
-  const GROUPS = useGroups(isAdmin, hiddenHrefs)
+  // Handy: höchstens 6 Reiter → Scouting wandert ins „Mehr“-Blatt
+  const ALL = useGroups(isAdmin, hiddenHrefs)
+  const scoutingItems = ALL.find((g) => g.key === 'scouting')?.items ?? []
+  const GROUPS = ALL.filter((g) => g.key !== 'scouting').map((g) =>
+    g.key === 'admin' ? { ...g, items: [...scoutingItems, ...g.items] } : g,
+  )
 
   useEffect(() => setSheet(null), [pathname])
 
@@ -205,7 +245,7 @@ export function MobileNav({ isAdmin = false, userName = null, hiddenHrefs = [] }
   return (
     <>
       {current && (
-        <div className="md:hidden fixed inset-0 z-50 bg-black/25" onClick={() => setSheet(null)}>
+        <div className="lg:hidden fixed inset-0 z-50 bg-black/25" onClick={() => setSheet(null)}>
           <div
             className="sheet-in absolute bottom-0 inset-x-0 rounded-t-2xl border-t border-border-tertiary bg-bg-elevated p-2 pb-[calc(env(safe-area-inset-bottom)+5rem)]"
             onClick={(e) => e.stopPropagation()}
@@ -230,14 +270,14 @@ export function MobileNav({ isAdmin = false, userName = null, hiddenHrefs = [] }
       )}
 
       <nav
-        className="no-print md:hidden fixed bottom-0 inset-x-0 z-50 border-t border-border-tertiary bg-white/95 backdrop-blur-lg pb-[env(safe-area-inset-bottom)]"
+        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-50 border-t border-border-tertiary bg-white/95 backdrop-blur-lg pb-[env(safe-area-inset-bottom)]"
         aria-label="Hauptnavigation"
       >
         <div className="grid" style={{ gridTemplateColumns: `repeat(${GROUPS.length}, minmax(0, 1fr))` }}>
           {GROUPS.map((g) => {
             const active = !!activeItemHref(pathname, g.items) || sheet === g.key
             const cls = `flex flex-col items-center justify-center gap-0.5 h-16 text-[10.5px] font-medium transition-colors ${
-              active ? 'text-accent-light' : 'text-ink-tertiary hover:text-ink-secondary'
+              active ? AREA_TEXT[g.key] : 'text-ink-tertiary hover:text-ink-secondary'
             }`
             const label = g.key === 'admin' ? 'Mehr' : g.label
             if (g.items.length === 1) {
@@ -259,4 +299,12 @@ export function MobileNav({ isAdmin = false, userName = null, hiddenHrefs = [] }
       </nav>
     </>
   )
+}
+
+// Schmaler Farbstreifen unter dem Kopf: zeigt, in welchem Bereich man ist
+export function AreaStripe({ isAdmin = false }: { isAdmin?: boolean }) {
+  const pathname = usePathname() ?? '/'
+  const g = groups(isAdmin).find((gr) => activeItemHref(pathname, gr.items))
+  if (!g) return null
+  return <div className={`absolute inset-x-0 -bottom-px h-0.5 ${AREA_DOT[g.key]} opacity-80`} aria-hidden="true" />
 }

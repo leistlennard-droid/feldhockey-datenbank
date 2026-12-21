@@ -217,3 +217,9 @@ npm run dev                 # http://localhost:3000
 - Status-Badge im Kader und Profil ist für Physio/Admin klickbar (`PlayerInjuryAction variant="badge"`): Ausfall anlegen, Verlauf, „wieder voll verfügbar“.
 - Leere Seiten: `EmptyState` (Titel, Nutzen-Satz, erster Schritt).
 - Mannschaft löschen nur ohne Spielerinnen; Verschieben über Kader-Auswahl „In Mannschaft verschieben“ (`/api/players/bulk` Aktion `setTeam`).
+
+## Farben & Navigation (Paket C, Dez. 2026)
+- Drei getrennte Farbsysteme: **Ampel** (success/warn/danger) nur für Status und Trends; **Bereichsfarben** `area-*` in `tailwind.config.js` nur für Orientierung (Punkt in der Navigation, Streifen unter dem Kopf via `AreaStripe`, Symbolfarbe auf dem Handy); **Mannschaftsfarbe** `Team.color` (Hex, Auswahl `TEAM_COLORS` in `lib/labels.ts`, `TeamDot`).
+- Positions-Badges sind neutral (keine Ampelfarben).
+- Navigation: Heute · Kader (Kader, Verletzungen, Abwesenheiten, Gespräche) · Training · Spieltag · Leistung (Athletik, Entwicklung, Vergleich) · Scouting · Benutzer-Menü. Desktop-Navigation ab `lg`, darunter die Tableiste unten (Scouting dort unter „Mehr“).
+- Kader-Tabelle: Umschalter kompakt/komfortabel (`SortableTable` Prop `compact`, gemerkt in localStorage).

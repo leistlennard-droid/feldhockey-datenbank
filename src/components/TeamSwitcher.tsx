@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { teamLabel } from '@/lib/labels'
 
-type Team = { id: string; name: string; category: string; season: string | null; seasonType: string }
+type Team = { id: string; name: string; category: string; season: string | null; seasonType: string; color?: string | null }
 
 export function TeamSwitcher({ teams, current }: { teams: Team[]; current: string }) {
   const router = useRouter()
@@ -13,8 +13,16 @@ export function TeamSwitcher({ teams, current }: { teams: Team[]; current: strin
     router.refresh()
   }
 
+  const color = teams.find((t) => t.id === current)?.color
   return (
     <label className="relative block">
+      {color && (
+        <span
+          className="pointer-events-none absolute right-8 top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full"
+          style={{ backgroundColor: color }}
+          aria-hidden="true"
+        />
+      )}
       <span className="sr-only">Mannschaft auswählen</span>
       <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold uppercase tracking-wider text-ink-tertiary">
         Team

@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { seasonTypeLabel } from '@/lib/labels'
+import { seasonTypeLabel, TEAM_COLORS } from '@/lib/labels'
 import { RowMenu } from '@/components/RowMenu'
 
 type Team = {
@@ -12,6 +12,7 @@ type Team = {
   category: string
   seasonType: string
   archived?: boolean
+  color?: string | null
   showSubTeam?: boolean
   showTrainingGroup?: boolean
   showCoachScore?: boolean
@@ -22,6 +23,37 @@ const SEASON_TYPES = [
   ['FELD', 'Feld'],
   ['HALLE', 'Halle'],
 ] as const
+
+export function TeamDot({ color, className = '' }: { color?: string | null; className?: string }) {
+  if (!color) return null
+  return <span className={`inline-block w-2.5 h-2.5 rounded-full shrink-0 ${className}`} style={{ backgroundColor: color }} aria-hidden="true" />
+}
+
+function ColorPicker({ value, onChange }: { value?: string | null; onChange: (c: string | null) => void }) {
+  return (
+    <div>
+      <div className="label">Farbe der Mannschaft</div>
+      <div className="flex flex-wrap gap-2 items-center">
+        {TEAM_COLORS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            className={`w-7 h-7 rounded-full border-2 transition ${value === c ? 'border-ink-primary scale-110' : 'border-white shadow-sm hover:scale-105'}`}
+            style={{ backgroundColor: c }}
+            onClick={() => onChange(c)}
+            aria-label={`Farbe ${c}`}
+            aria-pressed={value === c}
+          />
+        ))}
+        {value && (
+          <button type="button" className="text-xs text-ink-tertiary hover:text-ink-primary ml-1" onClick={() => onChange(null)}>
+            keine
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
 
 function ColumnToggles({
   team,
@@ -107,6 +139,17 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ archived }),
+    })
+    if (res.ok) router.refresh()
+    else setError((await res.json()).error ?? 'Fehler')
+  }
+
+  async function setColor(id: string, color: string | null) {
+    setError(null)
+    const res = await fetch(`/api/teams/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ color }),
     })
     if (res.ok) router.refresh()
     else setError((await res.json()).error ?? 'Fehler')
@@ -209,7 +252,10 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
                       <input className="input" placeholder="z.B. 2025/26" value={edit.season} onChange={(e) => setEdit({ ...edit, season: e.target.value })} />
                     </div>
                   </div>
-                  <ColumnToggles team={t} onChange={(k, v) => setColumn(t.id, k, v)} />
+                  <div className="space-y-3">
+                    <ColorPicker value={t.color} onChange={(c) => setColor(t.id, c)} />
+                    <ColumnToggles team={t} onChange={(k, v) => setColumn(t.id, k, v)} />
+                  </div>
                   <div className="flex gap-2 justify-end">
                     <button className="btn" onClick={() => setEditId(null)}>Abbrechen</button>
                     <button className="btn btn-primary" disabled={busy} onClick={() => saveEdit(t.id)}>Speichern</button>
@@ -219,7 +265,8 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
                 <>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="font-medium">
+                      <div className="font-medium flex items-center gap-2">
+                        <TeamDot color={t.color} />
                         {t.category}
                         {t.archived && <span className="pill ml-2">archiviert</span>}
                       </div>
@@ -293,6 +340,7 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
                 ) : (
                   <>
                     <td className="font-medium">
+                      <TeamDot color={t.color} className="mr-2 align-middle" />
                       {t.category}
                       {t.archived && <span className="pill ml-2">archiviert</span>}
                     </td>
@@ -334,7 +382,10 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
               {editId === t.id && (
                 <tr>
                   <td colSpan={7} className="bg-bg-secondary/40">
+                    <div className="space-y-3">
+                    <ColorPicker value={t.color} onChange={(c) => setColor(t.id, c)} />
                     <ColumnToggles team={t} onChange={(k, v) => setColumn(t.id, k, v)} />
+                  </div>
                   </td>
                 </tr>
               )}
