@@ -1,5 +1,6 @@
 'use client'
 
+import { ThemeSwitch } from '@/components/ThemeSwitch'
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -216,6 +217,7 @@ export function MainNav({ isAdmin = false, userName = null, hiddenHrefs = [] }: 
                       </Link>
                     ),
                   )}
+                  {g.key === 'admin' && <ThemeSwitch className="border-t border-border-tertiary mt-1 pt-1" />}
                 </div>
               </div>
             )}
@@ -265,12 +267,13 @@ export function MobileNav({ isAdmin = false, userName = null, hiddenHrefs = [] }
                 </Link>
               )
             })}
+            {current.key === 'admin' && <ThemeSwitch className="border-t border-border-tertiary mt-1 pt-1" />}
           </div>
         </div>
       )}
 
       <nav
-        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-50 border-t border-border-tertiary bg-white/95 backdrop-blur-lg pb-[env(safe-area-inset-bottom)]"
+        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-50 border-t border-border-tertiary bg-bg-primary/95 backdrop-blur-lg pb-[env(safe-area-inset-bottom)]"
         aria-label="Hauptnavigation"
       >
         <div className="grid" style={{ gridTemplateColumns: `repeat(${GROUPS.length}, minmax(0, 1fr))` }}>

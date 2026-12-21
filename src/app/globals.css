@@ -5,11 +5,123 @@
 :root {
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   color-scheme: light;
+  --c-bg-base: 245 244 240;
+  --c-bg-primary: 255 255 255;
+  --c-bg-secondary: 241 239 234;
+  --c-bg-elevated: 255 255 255;
+  --c-bg-input: 255 255 255;
+  --c-ink-primary: 29 27 24;
+  --c-ink-secondary: 87 82 75;
+  --c-ink-tertiary: 138 132 123;
+  --c-accent: 194 88 58;
+  --c-accent-light: 169 71 43;
+  --c-accent-bg: 251 237 231;
+  --c-accent-hover: 174 76 48;
+  --c-success: 35 136 91;
+  --c-success-bg: 229 244 236;
+  --c-success-text: 28 107 71;
+  --c-warn: 183 119 26;
+  --c-warn-bg: 253 242 223;
+  --c-warn-text: 133 86 12;
+  --c-danger: 204 63 55;
+  --c-danger-bg: 252 232 230;
+  --c-danger-text: 163 48 42;
+  --c-border: 230 226 218;
+  --c-border-strong: 210 204 193;
+  --c-area-heute: 194 88 58;
+  --c-area-kader: 74 106 140;
+  --c-area-training: 91 127 94;
+  --c-area-spieltag: 91 91 166;
+  --c-area-leistung: 132 87 122;
+  --c-area-scouting: 138 106 62;
+  --c-area-verwaltung: 138 132 123;
+  --shadow-card: 0 1px 2px rgba(29,27,24,0.04), 0 2px 8px -2px rgba(29,27,24,0.06);
+  --shadow-pop: 0 16px 40px -10px rgba(29,27,24,0.22);
+  --c-placeholder: #A39D93;
+  --overlay: rgba(0,0,0,0.3);
+}
+
+/* Dunkles Design: gleiche Struktur, nur andere Werte. Umschalten über <html data-theme>. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --c-bg-base: 18 18 17;
+  --c-bg-primary: 27 26 24;
+  --c-bg-secondary: 38 36 32;
+  --c-bg-elevated: 34 33 30;
+  --c-bg-input: 22 21 20;
+  --c-ink-primary: 238 235 229;
+  --c-ink-secondary: 180 174 164;
+  --c-ink-tertiary: 135 129 122;
+  --c-accent: 208 102 74;
+  --c-accent-light: 238 144 115;
+  --c-accent-bg: 58 34 25;
+  --c-accent-hover: 221 116 87;
+  --c-success: 61 170 122;
+  --c-success-bg: 21 41 31;
+  --c-success-text: 116 208 166;
+  --c-warn: 211 154 60;
+  --c-warn-bg: 47 36 16;
+  --c-warn-text: 233 188 108;
+  --c-danger: 222 95 88;
+  --c-danger-bg: 53 25 23;
+  --c-danger-text: 242 147 141;
+  --c-border: 45 42 38;
+  --c-border-strong: 67 63 57;
+  --c-area-heute: 224 122 92;
+  --c-area-kader: 127 160 196;
+  --c-area-training: 136 174 139;
+  --c-area-spieltag: 148 148 218;
+  --c-area-leistung: 192 138 181;
+  --c-area-scouting: 194 156 102;
+  --c-area-verwaltung: 163 157 147;
+  --shadow-card: 0 1px 2px rgba(0,0,0,0.3);
+  --shadow-pop: 0 16px 40px -10px rgba(0,0,0,0.7);
+  --c-placeholder: #6E6961;
+  --overlay: rgba(0,0,0,0.6);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='system'] {
+    color-scheme: dark;
+    --c-bg-base: 18 18 17;
+    --c-bg-primary: 27 26 24;
+    --c-bg-secondary: 38 36 32;
+    --c-bg-elevated: 34 33 30;
+    --c-bg-input: 22 21 20;
+    --c-ink-primary: 238 235 229;
+    --c-ink-secondary: 180 174 164;
+    --c-ink-tertiary: 135 129 122;
+    --c-accent: 208 102 74;
+    --c-accent-light: 238 144 115;
+    --c-accent-bg: 58 34 25;
+    --c-accent-hover: 221 116 87;
+    --c-success: 61 170 122;
+    --c-success-bg: 21 41 31;
+    --c-success-text: 116 208 166;
+    --c-warn: 211 154 60;
+    --c-warn-bg: 47 36 16;
+    --c-warn-text: 233 188 108;
+    --c-danger: 222 95 88;
+    --c-danger-bg: 53 25 23;
+    --c-danger-text: 242 147 141;
+    --c-border: 45 42 38;
+    --c-border-strong: 67 63 57;
+    --c-area-heute: 224 122 92;
+    --c-area-kader: 127 160 196;
+    --c-area-training: 136 174 139;
+    --c-area-spieltag: 148 148 218;
+    --c-area-leistung: 192 138 181;
+    --c-area-scouting: 194 156 102;
+    --c-area-verwaltung: 163 157 147;
+    --shadow-card: 0 1px 2px rgba(0,0,0,0.3);
+    --shadow-pop: 0 16px 40px -10px rgba(0,0,0,0.7);
+    --c-placeholder: #6E6961;
+    --overlay: rgba(0,0,0,0.6);
+  }
 }
 
 html, body {
-  background: #F5F4F0; /* helles, warmes Grau-Weiß */
-  color: #1D1B18;
+  background: rgb(var(--c-bg-base));
+  color: rgb(var(--c-ink-primary));
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -25,13 +137,13 @@ body {
 @layer base {
   /* gut sichtbarer, ruhiger Fokus-Ring (Bedienbarkeit/Accessibility) */
   :focus-visible {
-    outline: 2px solid #C2583A;
+    outline: 2px solid rgb(var(--c-accent));
     outline-offset: 2px;
     border-radius: 6px;
   }
   h1 { letter-spacing: -0.015em; }
-  input[type='checkbox'], input[type='radio'] { accent-color: #C2583A; }
-  ::placeholder { color: #A39D93; opacity: 1; }
+  input[type='checkbox'], input[type='radio'] { accent-color: rgb(var(--c-accent)); }
+  ::placeholder { color: var(--c-placeholder); opacity: 1; }
 }
 
 @layer components {
@@ -57,14 +169,14 @@ body {
   /* ---------- Buttons ---------- */
   .btn {
     @apply inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-sm font-medium rounded-lg
-           border border-border-tertiary bg-white text-ink-primary
+           border border-border-tertiary bg-bg-input text-ink-primary
            hover:bg-bg-secondary hover:border-border-strong transition
            active:scale-[0.98] select-none whitespace-nowrap;
   }
   .btn.text-xs { @apply h-8 px-3; }
   .btn-primary {
-    @apply bg-accent text-white border-accent hover:bg-[#AE4C30] hover:border-[#AE4C30]
-           shadow-[0_4px_12px_-6px_rgba(194,88,58,0.6)];
+    @apply bg-accent text-white border-accent hover:bg-accent-hover hover:border-accent-hover
+           shadow-[0_4px_12px_-6px_rgb(var(--c-accent)/0.6)];
   }
   .btn-ghost {
     @apply bg-transparent border-transparent hover:bg-bg-secondary hover:border-transparent text-ink-secondary hover:text-ink-primary;
@@ -166,6 +278,43 @@ body {
 
 @media print {
   /* Druck bleibt hell/lesbar, auch wenn der Bildschirm Dark Mode nutzt */
+  :root, :root[data-theme] {
+    color-scheme: light;
+    --c-bg-base: 245 244 240;
+    --c-bg-primary: 255 255 255;
+    --c-bg-secondary: 241 239 234;
+    --c-bg-elevated: 255 255 255;
+    --c-bg-input: 255 255 255;
+    --c-ink-primary: 29 27 24;
+    --c-ink-secondary: 87 82 75;
+    --c-ink-tertiary: 138 132 123;
+    --c-accent: 194 88 58;
+    --c-accent-light: 169 71 43;
+    --c-accent-bg: 251 237 231;
+    --c-accent-hover: 174 76 48;
+    --c-success: 35 136 91;
+    --c-success-bg: 229 244 236;
+    --c-success-text: 28 107 71;
+    --c-warn: 183 119 26;
+    --c-warn-bg: 253 242 223;
+    --c-warn-text: 133 86 12;
+    --c-danger: 204 63 55;
+    --c-danger-bg: 252 232 230;
+    --c-danger-text: 163 48 42;
+    --c-border: 230 226 218;
+    --c-border-strong: 210 204 193;
+    --c-area-heute: 194 88 58;
+    --c-area-kader: 74 106 140;
+    --c-area-training: 91 127 94;
+    --c-area-spieltag: 91 91 166;
+    --c-area-leistung: 132 87 122;
+    --c-area-scouting: 138 106 62;
+    --c-area-verwaltung: 138 132 123;
+    --shadow-card: 0 1px 2px rgba(29,27,24,0.04), 0 2px 8px -2px rgba(29,27,24,0.06);
+    --shadow-pop: 0 16px 40px -10px rgba(29,27,24,0.22);
+    --c-placeholder: #A39D93;
+    --overlay: rgba(0,0,0,0.3);
+  }
   html, body { background: #ffffff !important; color: #141413 !important; background-image: none !important; }
   .card { background: #ffffff !important; border-color: #d8d6cf !important; box-shadow: none !important; }
   .text-ink-primary { color: #141413 !important; }
