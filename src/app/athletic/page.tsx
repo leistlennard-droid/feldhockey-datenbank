@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/EmptyState'
 import Link from 'next/link'
 import { prisma } from '@/lib/prisma'
 import { formatDate, testTypeLabel, ATHLETIC_TEST_TYPES, ATHLETIC_TESTS } from '@/lib/labels'
@@ -99,15 +100,27 @@ export default async function AthleticPage() {
       </div>
       <p className="page-subtitle mb-5">Letzte Messung je Spielerin (90 Tage). Grün/Rot = besser/schlechter als der Team-Median.</p>
 
-      <div className="card mb-4">
-        <h3 className="section-title">Aktueller Stand je Spielerin</h3>
-        <AthleticOverviewTable rows={overviewRows} medians={medians} />
-      </div>
+      {allRows.length === 0 ? (
+        <div className="card">
+          <EmptyState
+            title="Noch kein Testtag in den letzten 90 Tagen"
+            text="Erfasse einen Testtag für die ganze Mannschaft auf einmal oder trage die Werte in die Excel-Vorlage ein und importiere sie. Danach siehst du hier je Spielerin den Stand gegen den Team-Median."
+            action={{ label: '+ Testtag erfassen', href: '/athletic/new' }}
+          />
+        </div>
+      ) : (
+        <>
+          <div className="card mb-4">
+            <h3 className="section-title">Aktueller Stand je Spielerin</h3>
+            <AthleticOverviewTable rows={overviewRows} medians={medians} />
+          </div>
 
-      <div className="card">
-        <h3 className="section-title">Alle Tests · letzte 90 Tage</h3>
-        <AthleticAllTestsTable rows={allRows} />
-      </div>
+          <div className="card">
+            <h3 className="section-title">Alle Tests · letzte 90 Tage</h3>
+            <AthleticAllTestsTable rows={allRows} />
+          </div>
+        </>
+      )}
     </div>
   )
 }

@@ -7,6 +7,7 @@ import { UpcomingBirthdays } from '@/components/UpcomingBirthdays'
 import { getPerms } from '@/lib/permissions'
 import { loadCornerJobs, toRoleViews } from '@/lib/corner'
 import { NoAccess } from '@/components/NoAccess'
+import { getSession, canMedical } from '@/lib/session'
 
 export const dynamic = 'force-dynamic'
 
@@ -175,6 +176,7 @@ export default async function Home({
           visible={visibleColumns}
           editable={perms.KADER.edit}
           cornerJobs={await loadCornerJobs()}
+          medical={canMedical(getSession())}
           teams={(await getTeams())
             .filter((t) => !t.archived)
             .map((t) => ({ id: t.id, label: teamLabel(t, { withName: true }) }))}

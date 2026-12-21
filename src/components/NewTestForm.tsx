@@ -4,9 +4,9 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ATHLETIC_TESTS, ATHLETIC_UNITS } from '@/lib/labels'
 
-export function NewTestForm({ playerId }: { playerId: string }) {
+export function NewTestForm({ playerId, defaultOpen = false }: { playerId: string; defaultOpen?: boolean }) {
   const router = useRouter()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
   const [type, setType] = useState(ATHLETIC_TESTS[0].type)
   const [value, setValue] = useState('')
   const [value2, setValue2] = useState('')

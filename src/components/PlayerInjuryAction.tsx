@@ -14,15 +14,20 @@ export function PlayerInjuryAction({
   playerName,
   status,
   variant = 'button',
+  badgeLabel,
+  badgeClass = '',
 }: {
   playerId: string
   playerName: string
   status: string
   // 'menu' = als Eintrag im „…“-Zeilenmenü darstellen
-  variant?: 'button' | 'menu'
+  // 'badge' = der Status-Badge selbst ist der Auslöser (Kader, Profil)
+  variant?: 'button' | 'menu' | 'badge'
+  badgeLabel?: string
+  badgeClass?: string
 }) {
   const router = useRouter()
-  const isOut = status === 'INJURED' || status === 'ILL'
+  const isOut = status === 'INJURED' || status === 'ILL' || status === 'RETURNING' || status === 'SUSPENDED'
 
   const [open, setOpen] = useState(false)
   const [phase, setPhase] = useState<Phase>('create')
@@ -107,6 +112,43 @@ export function PlayerInjuryAction({
     }
   }
 
+  // Ausfall beenden: Rückkehr heute → Status wird automatisch „verfügbar“
+  async function markReturned() {
+    if (!absenceId) return
+    setBusy(true)
+    setError(null)
+    const res = await fetch(`/api/absences/${absenceId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ actualReturn: today() }),
+    })
+    setBusy(false)
+    if (res.ok) {
+      router.refresh()
+      close()
+    } else {
+      setError((await res.json()).error ?? 'Fehler beim Speichern')
+    }
+  }
+
+  // Status ohne Ausfall-Eintrag (Altdaten): direkt wieder auf verfügbar
+  async function markAvailable() {
+    setBusy(true)
+    setError(null)
+    const res = await fetch(`/api/players/${playerId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'AVAILABLE', statusUntil: null, statusNote: null }),
+    })
+    setBusy(false)
+    if (res.ok) {
+      router.refresh()
+      close()
+    } else {
+      setError((await res.json()).error ?? 'Fehler beim Speichern')
+    }
+  }
+
   async function addUpdate(e: React.FormEvent) {
     e.preventDefault()
     if (!absenceId || !u.note.trim()) return
@@ -129,7 +171,19 @@ export function PlayerInjuryAction({
 
   return (
     <>
-      {variant === 'menu' ? (
+      {variant === 'badge' ? (
+        <button
+          type="button"
+          className={`pill ${badgeClass} cursor-pointer hover:ring-2 hover:ring-border-strong transition`}
+          onClick={launch}
+          title={isOut ? 'Verlauf erfassen oder Rückkehr eintragen' : 'Verletzung / Krankheit eintragen'}
+        >
+          {badgeLabel ?? status}
+          <svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" className="ml-1 opacity-60" aria-hidden="true">
+            <path d="M3 4.5l3 3 3-3" />
+          </svg>
+        </button>
+      ) : variant === 'menu' ? (
         <button type="button" className="menu-item" onClick={launch}>
           {isOut ? 'Verletzungsverlauf' : 'Verletzung / Krankheit eintragen'}
         </button>
@@ -168,10 +222,14 @@ export function PlayerInjuryAction({
             {phase === 'create' && (
               <form onSubmit={createInjury} className="space-y-2">
                 {isOut && (
-                  <p className="text-xs text-warn-text">
-                    Für {playerName} ist noch kein Ausfall-Eintrag hinterlegt — lege ihn an,
-                    um den Verlauf zu pflegen.
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-warn-bg px-3 py-2">
+                    <p className="text-xs text-warn-text">
+                      Für {playerName} ist noch kein Ausfall-Eintrag hinterlegt. Lege ihn an, um den Verlauf zu pflegen.
+                    </p>
+                    <button type="button" className="btn text-xs" disabled={busy} onClick={markAvailable}>
+                      ✓ Ist wieder verfügbar
+                    </button>
+                  </div>
                 )}
                 <div className="grid grid-cols-2 gap-2">
                   <div>
@@ -229,7 +287,10 @@ export function PlayerInjuryAction({
                     </button>
                   </div>
                 </form>
-                <div className="flex justify-end">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <button className="btn" disabled={busy} onClick={markReturned}>
+                    ✓ Wieder voll verfügbar (ab heute)
+                  </button>
                   <button className="btn" onClick={close}>Fertig</button>
                 </div>
               </div>

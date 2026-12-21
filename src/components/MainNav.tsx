@@ -54,7 +54,7 @@ function Icon({ children }: { children: ReactNode }) {
   )
 }
 
-function groups(isAdmin: boolean): Group[] {
+export function groups(isAdmin: boolean): Group[] {
   return [
     { key: 'dash', label: 'Dashboard', icon: I.home, items: [{ href: '/dashboard', label: 'Dashboard' }] },
     {

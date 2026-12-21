@@ -72,7 +72,10 @@ export default async function TrainingPage() {
                 </tr>
               ))}
               {plans.length === 0 && (
-                <tr><td colSpan={7} className="text-center text-ink-secondary py-4">Noch keine Saisonpläne.</td></tr>
+                <tr><td colSpan={7}>
+                  <span className="block font-semibold text-ink-primary">Noch kein Saisonplan</span>
+                  <span className="block mt-1">Ein Saisonplan teilt die Saison in Phasen und Termine. Daraus entstehen die Trainingseinheiten. Starte oben mit „+ Neuer Saisonplan“ oder baue zuerst deine Übungs-Bibliothek auf.</span>
+                </td></tr>
               )}
             </tbody>
           </table>

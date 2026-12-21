@@ -16,13 +16,15 @@ export function AvailabilityManager({
   playerId,
   entries,
   editable = true,
+  defaultOpen = false,
 }: {
   playerId: string
   entries: AvailabilityRow[]
   editable?: boolean
+  defaultOpen?: boolean
 }) {
   const router = useRouter()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const today = new Date().toISOString().slice(0, 10)

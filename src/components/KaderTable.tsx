@@ -91,8 +91,10 @@ export function KaderTable({
   editable = true,
   cornerJobs = [],
   teams = [],
+  medical = false,
 }: {
   teams?: { id: string; label: string }[]
+  medical?: boolean
   rows: KaderRow[]
   teamId?: string | null
   initialSub?: string
@@ -343,7 +345,18 @@ export function KaderTable({
         const until = statusUntilLabel(r.status, r.statusUntil)
         return (
           <div>
-            <span className={`pill ${statusColor[r.status] ?? ''}`}>{statusLabel(r.status)}</span>
+            {medical && r.status !== 'INACTIVE' ? (
+              <PlayerInjuryAction
+                variant="badge"
+                playerId={r.id}
+                playerName={`${r.firstName} ${r.lastName}`}
+                status={r.status}
+                badgeLabel={statusLabel(r.status)}
+                badgeClass={statusColor[r.status] ?? ''}
+              />
+            ) : (
+              <span className={`pill ${statusColor[r.status] ?? ''}`}>{statusLabel(r.status)}</span>
+            )}
             {until && <div className="hidden md:block text-[11px] text-ink-tertiary mt-0.5">{until}</div>}
             {r.needsAttention && (
               <div className="mt-1 inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded bg-danger-bg text-danger-text max-w-[200px]">

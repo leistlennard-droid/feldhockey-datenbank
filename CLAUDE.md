@@ -210,3 +210,10 @@ npm run dev                 # http://localhost:3000
 - Einklappbare Formulare: `Disclosure`.
 - Design-Klassen in `globals.css`: `page-title`, `card`, `stat-tile`, `btn`/`btn-primary`/`btn-ghost`/`btn-danger`, `icon-btn`, `chip-toggle`, `pill`, `menu-panel`. Modals: `fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm`.
 - Navigation: Desktop `MainNav`, Handy `MobileNav` (Tableiste unten + Bottom-Sheet).
+
+## Bedien-Bausteine (Paket B, Dez. 2026)
+- Spielerprofil `/players/[id]` hat Reiter per `?tab=` (`uebersicht`, `gesundheit`, `leistung`, `gespraeche`, `verlauf`). `?neu=gespraech|abwesenheit|verletzung|test` öffnet das passende Formular direkt (Prop `defaultOpen`).
+- Globale Suche `CommandPalette` (⌘K / Strg K, Handy: Lupe im Kopf) über `/api/search` (Spielerinnen + Scouting, nur erlaubte Mannschaften). Zuletzt geöffnete Profile liegen lokal im Browser (`RememberPlayer`).
+- Status-Badge im Kader und Profil ist für Physio/Admin klickbar (`PlayerInjuryAction variant="badge"`): Ausfall anlegen, Verlauf, „wieder voll verfügbar“.
+- Leere Seiten: `EmptyState` (Titel, Nutzen-Satz, erster Schritt).
+- Mannschaft löschen nur ohne Spielerinnen; Verschieben über Kader-Auswahl „In Mannschaft verschieben“ (`/api/players/bulk` Aktion `setTeam`).

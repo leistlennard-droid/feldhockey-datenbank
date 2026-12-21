@@ -5,6 +5,7 @@ import { getTeams, getSelectedTeamId } from '@/lib/team'
 import { teamLabel } from '@/lib/labels'
 import { TeamSwitcher } from '@/components/TeamSwitcher'
 import { MainNav, MobileNav } from '@/components/MainNav'
+import { CommandPalette } from '@/components/CommandPalette'
 import { PushSetup } from '@/components/PushSetup'
 import { BirthdayBanner } from '@/components/BirthdayBanner'
 import { getSession, isAdmin } from '@/lib/session'
@@ -56,6 +57,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </div>
             <div className="hidden md:flex flex-1 justify-end min-w-0">
               <MainNav isAdmin={isAdmin(session)} userName={session?.name ?? null} hiddenHrefs={hiddenHrefs} />
+            </div>
+            <div className="shrink-0">
+              <CommandPalette isAdmin={isAdmin(session)} hiddenHrefs={hiddenHrefs} />
             </div>
           </div>
         </header>
