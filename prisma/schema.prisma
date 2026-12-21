@@ -1,0 +1,947 @@
+// Hockey Performance Hub — Datenbankschema
+// Modelliert nach NBA/NHL/NFL Front-Office-Logik, angepasst auf Feldhockey
+
+generator client {
+  provider      = "prisma-client-js"
+  // native = lokal; rhel-* = Serverless-Functions (Netlify/Vercel, Node 18 & 20)
+  binaryTargets = ["native", "rhel-openssl-1.0.x", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ============================================================
+// TEAMS & USERS
+// ============================================================
+
+model Team {
+  id         String     @id @default(cuid())
+  name       String
+  season     String?    // optional, z.B. "2025/26" (leer = ohne Saison)
+  category   String     // z.B. "Damen 1", "wU12.1", "wU12.2"
+  seasonType SeasonType @default(FELD) // Feld- vs. Hallensaison
+  archived   Boolean    @default(false) // archiviert = aus Auswahl/Switcher ausgeblendet
+  // Kader-Tabelle: welche Spalten für dieses Team angezeigt werden
+  showSubTeam       Boolean @default(true)
+  showTrainingGroup Boolean @default(true)
+  showCoachScore    Boolean @default(true)
+  // Wechselplan-Modul (festes 4×15-Raster) für dieses Team freigeschaltet
+  substitutionPlanEnabled Boolean @default(false)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  players           Player[]
+  testSessions      TestSession[]
+  memberships       TeamMembership[]
+  athleticTests     AthleticTest[]
+  lineups           Lineup[]
+  substitutionPlans SubstitutionPlan[]
+  scoutingTargets   ScoutingTarget[]
+
+  @@unique([category, name, season, seasonType])
+  @@map("teams")
+}
+
+// Spieltag-Aufstellung für den Trainerstab
+model Lineup {
+  id           String     @id @default(cuid())
+  teamId       String?
+  date         DateTime
+  mode         LineupMode @default(FELD) // FELD = 8+TW, HALLE = 5+TW
+  formation    String?    // Grundordnung, z.B. "3-2-3" / "4-2-2" (Feld)
+  subTeam      String?    // Unterteam, z.B. "wU12.1"
+  colors       Json?      // { playerId: colorKey } — Wechsel-Gruppen
+  posOverrides Json?      // { playerId: positionValue } — manuelle Positions-Overrides (Bank)
+  roles        Json?      // { slotIndex: roleKey } — taktische Rollen (MF/Sturm: 6er/8er/10er/…)
+  opponent     String?
+  notesOffense String?
+  notesDefense String?
+  notesGeneral String?
+  slots        Json       // [{ slot, playerId|null }] in Template-Reihenfolge
+  bench        Json       // [playerId, …] Ersatz/Bank
+  deletedAt    DateTime?  // gesetzt = im Papierkorb (Soft-Delete)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  team             Team?             @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  substitutionPlan SubstitutionPlan?
+
+  @@index([teamId, date])
+  @@map("lineups")
+}
+
+// ============================================================
+// WECHSELPLAN — Ecken-Jobs, Ränge, Wechselraster (nur Teams mit
+// substitutionPlanEnabled, derzeit 1. Damen)
+// ============================================================
+
+enum CornerSide {
+  OFFENSE
+  DEFENSE
+}
+
+// Ecken-Job (z.B. Stopper, 1. Welle) inkl. Mindestbesetzung für die Ampel
+model CornerJob {
+  id        String     @id @default(cuid())
+  side      CornerSide
+  name      String
+  minCount  Int        @default(1)
+  order     Int        @default(0)
+  createdAt DateTime   @default(now())
+
+  roles PlayerCornerRole[]
+
+  @@unique([side, name])
+  @@map("corner_jobs")
+}
+
+// Rang 1–3 je Spielerin und Job (CHECK-Constraint per SQL, Prisma kann das nicht).
+// Löst Player.cornerOffense/cornerDefense ab.
+model PlayerCornerRole {
+  id       String @id @default(cuid())
+  playerId String
+  jobId    String
+  rank     Int
+
+  player Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  job    CornerJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([playerId, jobId])
+  @@index([jobId])
+  @@map("player_corner_roles")
+}
+
+// Wechselplan: angedockt an eine Aufstellung (lineupId) oder eigenständig.
+// grid = { [playerId]: number[] } — Minuten-Indizes 0..59 (4 Viertel à 15), auf dem Platz.
+model SubstitutionPlan {
+  id        String    @id @default(cuid())
+  teamId    String
+  lineupId  String?   @unique // null = eigenständiger Plan
+  name      String?
+  date      DateTime?
+  opponent  String?
+  squad     String[]  // nur eigenständig; angedockt: aus Aufstellung (slots + bench)
+  lastSquad String[]  // zuletzt gesehener Kader, für den Diff bei Kaderänderung
+  grid      Json      @default("{}")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  team   Team    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  lineup Lineup? @relation(fields: [lineupId], references: [id], onDelete: SetNull)
+
+  @@index([teamId])
+  @@map("substitution_plans")
+}
+
+enum LineupMode {
+  FELD
+  FELD11
+  HALLE
+  FELD6
+}
+
+// Team-Zugehörigkeits-Historie: pro Stint einer Spielerin in einem Team.
+// Wird automatisch gepflegt (Anlegen / Teamwechsel). teamLabel = Snapshot,
+// damit die Historie auch nach Umbenennung/Löschung lesbar bleibt.
+model TeamMembership {
+  id        String    @id @default(cuid())
+  playerId  String
+  teamId    String?
+  teamLabel String
+  fromDate  DateTime  @default(now())
+  toDate    DateTime? // null = aktuell
+  createdAt DateTime  @default(now())
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  team   Team?  @relation(fields: [teamId], references: [id], onDelete: SetNull)
+
+  @@index([playerId, fromDate])
+  @@map("team_memberships")
+}
+
+enum SeasonType {
+  FELD
+  HALLE
+}
+
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  name           String
+  role           UserRole @default(COACH)
+  // Login/Zugriff
+  passwordHash   String?  // scrypt-Hash (null = kann sich nicht einloggen)
+  passwordSalt   String?
+  allowedTeamIds String[] // leer = alle Teams (nur relevant für Nicht-Admins)
+  isActive       Boolean  @default(true)
+  lastLoginAt    DateTime?
+  createdAt      DateTime @default(now())
+
+  conversationsLed Conversation[]   @relation("LedBy")
+  scoutingReports  ScoutingReport[]
+
+  @@map("users")
+}
+
+enum UserRole {
+  ADMIN
+  COACH
+  PHYSIO
+  VIEWER
+  ATHLETIC
+}
+
+// Konfigurierbare Zugriffsrechte je Rolle × Bereich (Admin verwaltet sie).
+// Fehlt eine Zeile, gelten die Defaults aus src/lib/permissions.ts.
+model RolePermission {
+  role    UserRole
+  area    String   // KADER | MEDICAL | CONVERSATIONS | SCOUTING | TRAINING
+  canView Boolean  @default(true)
+  canEdit Boolean  @default(false)
+
+  @@id([role, area])
+  @@map("role_permissions")
+}
+
+// ============================================================
+// PLAYER — Stammdaten
+// ============================================================
+
+model Player {
+  id            String    @id @default(cuid())
+  firstName     String
+  lastName      String
+  birthDate     DateTime
+  position      Position
+  altPosition   Position? // optionale Alternativposition
+  jerseyNumber  Int?
+  subTeam       String?   // Unterteam innerhalb des Hauptteams, z.B. "wU12.1"
+  trainingGroup String?   // Trainingsgruppe, z.B. "TG 1" / "TG 2"
+  dominantHand  Hand      @default(RIGHT)
+  stickLength   Float?    // in Zoll, z.B. 36.5
+  phone         String?   // Handynummer
+  photoUrl      String?
+
+  // Strafecken-Rollen (Mehrfachauswahl)
+  // ABGELÖST durch PlayerCornerRole (Rang je Job). Eingefrorene Sicherung, wird nicht mehr
+  // geschrieben — Löschen erst in separater Migration nach Prüfung der Übernahme.
+  cornerOffense String[]
+  cornerDefense String[]
+
+  // Status
+  status        PlayerStatus @default(AVAILABLE)
+  statusUntil   DateTime?    // voraussichtliche Rückkehr / Ende des Status (z.B. bei Verletzung)
+  statusNote    String?      // Freitext zum Status (z.B. "Innenbandriss li. Knie")
+  // Aufmerksamkeits-Markierung: etwas Wichtiges zu klären / steht an (rot im Kader)
+  needsAttention Boolean     @default(false)
+  attentionNote  String?     // kurze Notiz worum es geht
+  isCaptain     Boolean      @default(false)
+  joinedAt      DateTime     @default(now())
+  leftAt        DateTime?    // gesetzt beim Archivieren / Vereinsaustritt
+  leftReason    String?      // Grund, z.B. "Vereinswechsel", "Karriereende"
+
+  teamId String
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  // Relations
+  anthropometry    Anthropometry[]
+  athleticTests    AthleticTest[]
+  gameStats        GameStat[]
+  conversations    Conversation[]
+  characterRatings CharacterRating[]
+  skillAssessments SkillAssessment[]
+  trainingPlans    TrainingPlan[]
+  notes            Note[]
+  audits           PlayerAudit[]
+  absences         Absence[]
+  availabilities   Availability[]
+  cornerRoles      PlayerCornerRole[]
+  teamMemberships  TeamMembership[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([teamId, jerseyNumber])
+  @@map("players")
+}
+
+// Geplante Abwesenheiten (nicht medizinisch): Urlaub, LK-Fahrt, Arbeit, Schule …
+// Getrennt von Absence (Verletzung/Krankheit), um die Verletzungs-Statistik sauber zu halten.
+model Availability {
+  id        String    @id @default(cuid())
+  playerId  String
+  reason    String    // URLAUB | LK_FAHRT | ARBEIT | SCHULE | SONSTIGES
+  startDate DateTime
+  endDate   DateTime? // null = einzelner Tag
+  note      String?
+  createdAt DateTime  @default(now())
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, startDate])
+  @@map("availabilities")
+}
+
+// Verletzungs-/Ausfall-Log — eine Zeile je Ausfallzeitraum
+model Absence {
+  id             String      @id @default(cuid())
+  playerId       String
+  type           AbsenceType @default(INJURY)
+  startDate      DateTime
+  expectedReturn DateTime?
+  actualReturn   DateTime?   // null = Ausfall läuft noch
+  diagnosis      String?     // klinisch — nur Physio/Admin
+  notes          String?     // klinisch — nur Physio/Admin
+  bodyRegion     String?     // Körperregion (Knie/OSG/…) — für Wiederauftreten-Auswertung
+  bodySide       String?     // Seite: L / R / BEIDE — z.B. linkes vs. rechtes Knie unterscheiden
+  // Reha-Handoff (Trainer sieht diese Felder, keine Diagnose)
+  rtpStage       String?     // GEMELDET|PAUSE|REHA_INDIV|TEAM_MOD|FULL|MATCH_FIT
+  trainingCleared Boolean    @default(false) // freigegeben fürs Mannschaftstraining
+  restrictions   String?     // Belastungsvorgaben (Trainer-sichtbar)
+
+  player   Player           @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  updates  AbsenceUpdate[]
+  messages AbsenceMessage[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([playerId, startDate])
+  @@map("absences")
+}
+
+// Verlaufseintrag zu einer Verletzung/Ausfall (Reha-Fortschritt, neue Prognose …)
+model AbsenceUpdate {
+  id             String   @id @default(cuid())
+  absenceId      String
+  date           DateTime @default(now())
+  note           String
+  expectedReturn DateTime? // optional neue Prognose ab diesem Eintrag
+
+  absence Absence @relation(fields: [absenceId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([absenceId, date])
+  @@map("absence_updates")
+}
+
+// Koordinations-Thread je Ausfall (Trainer ↔ Physio) — keine klinischen Details.
+model AbsenceMessage {
+  id         String   @id @default(cuid())
+  absenceId  String
+  authorName String
+  authorRole String   // ADMIN|COACH|PHYSIO|VIEWER
+  body       String
+  createdAt  DateTime @default(now())
+
+  absence Absence @relation(fields: [absenceId], references: [id], onDelete: Cascade)
+
+  @@index([absenceId, createdAt])
+  @@map("absence_messages")
+}
+
+enum AbsenceType {
+  INJURY     // Verletzung
+  ILLNESS    // Krankheit
+  SUSPENSION // Sperre
+  TREATMENT  // Behandlungsverlauf
+  PERSONAL   // Persönlich
+  OTHER
+}
+
+enum Position {
+  GK // Torhüter
+  IV // Innenverteidiger
+  AV // Außenverteidiger
+  V // Verteidiger (allgemein)
+  MID // Mittelfeld
+  MS // Mittelsturm
+  AS // Außensturm
+  ST // Stürmer (allgemein)
+  UNKNOWN // Position unklar (?)
+}
+
+enum Hand {
+  LEFT
+  RIGHT
+}
+
+enum PlayerStatus {
+  AVAILABLE
+  INJURED
+  ILL
+  RETURNING // Aufbau nach Verletzung
+  SUSPENDED
+  INACTIVE
+}
+
+// Änderungsverlauf der Stammdaten — ein Eintrag pro geändertem Feld
+model PlayerAudit {
+  id        String   @id @default(cuid())
+  playerId  String
+  field     String   // Feldname, z.B. "status", "jerseyNumber", "teamId"
+  oldValue  String?  // normalisiert als String (null = leer)
+  newValue  String?
+  changedBy String?  // optional: Name/E-Mail (sobald Auth existiert)
+  changedAt DateTime @default(now())
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, changedAt])
+  @@map("player_audit")
+}
+
+// ============================================================
+// ANTHROPOMETRIE — Körperdaten mit Zeitverlauf
+// ============================================================
+
+model Anthropometry {
+  id           String   @id @default(cuid())
+  playerId     String
+  measuredAt   DateTime @default(now())
+  height       Float?   // cm
+  weight       Float?   // kg
+  bodyFatPct   Float?   // %
+  wingspan     Float?   // cm
+  sittingHeight Float?  // cm
+  legLength    Float?   // cm
+  notes        String?
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, measuredAt])
+  @@map("anthropometry")
+}
+
+// ============================================================
+// ATHLETIC TESTS — Testbatterien
+// ============================================================
+
+model AthleticTest {
+  id        String    @id @default(cuid())
+  playerId  String
+  testedAt  DateTime  @default(now())
+  testType  TestType
+  condition String?   // "Halle 18°C" / "Outdoor 12°C nass"
+
+  // Generische Werte (Bedeutung hängt von testType ab)
+  // Sekunden, Meter, cm, kg etc.
+  value     Float
+  unit      String    // "s", "cm", "m", "km/h", "kg", "reps"
+
+  notes     String?
+
+  sessionId String?
+  session   TestSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  // Team, für das der Test erfasst wurde (Stempel — wandert NICHT mit beim Teamwechsel)
+  teamId String?
+  team   Team?  @relation(fields: [teamId], references: [id], onDelete: SetNull)
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, testedAt])
+  @@index([testType, testedAt])
+  @@index([teamId, testedAt])
+  @@map("athletic_tests")
+}
+
+// Ein "Testtag": fasst die Werte einer Testbatterie an einem Tag zusammen
+model TestSession {
+  id        String   @id @default(cuid())
+  teamId    String?
+  date      DateTime
+  location  String?
+  condition String?
+  notes     String?
+  createdAt DateTime @default(now())
+
+  team  Team?          @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  tests AthleticTest[]
+
+  @@index([date])
+  @@map("test_sessions")
+}
+
+enum TestType {
+  SPRINT_10M
+  SPRINT_30M
+  FLYING_20M
+  AGILITY_505
+  AGILITY_ILLINOIS
+  AGILITY_T_TEST
+  CHANGE_OF_DIRECTION  // Richtungswechsel
+  YOYO_IR1
+  YOYO_IR2
+  IFT_30_15
+  CMJ            // Counter Movement Jump
+  SQUAT_JUMP
+  STANDING_LONG_JUMP
+  SQUAT_1RM
+  BENCH_1RM
+  ROTATION_THROW_R     // Rotationswurf rechts (Medizinball)
+  ROTATION_THROW_L     // Rotationswurf links (Medizinball)
+  SHOT_SPEED_FLICK   // Drag-Flick km/h
+  SHOT_SPEED_HIT     // Schlenz/Schlag km/h
+  PASS_ACCURACY      // %
+  CUSTOM
+}
+
+// ============================================================
+// GAME / TRAINING STATS — Spiel- und Trainingsanalyse
+// ============================================================
+
+model GameStat {
+  id          String   @id @default(cuid())
+  playerId    String
+  date        DateTime
+  eventType   EventType  @default(GAME)
+  opponent    String?
+  homeAway    HomeAway?
+  result      String?    // "3:2"
+  minutesPlayed Int?
+
+  // Offensive
+  goals               Int @default(0)
+  assists             Int @default(0)
+  shotsOnTarget       Int @default(0)
+  pcEarned            Int @default(0) // Strafecken erspielt
+  pcConverted         Int @default(0) // Strafecken verwandelt
+
+  // Pass / Ball
+  passesCompleted     Int @default(0)
+  passesAttempted     Int @default(0)
+  turnovers           Int @default(0)
+  ballsWon            Int @default(0)
+  oneVsOneWon         Int @default(0)
+  oneVsOneAttempted   Int @default(0)
+
+  // Defense
+  tackles             Int @default(0)
+  interceptions       Int @default(0)
+  blockedShots        Int @default(0)
+
+  // Goalie-spezifisch
+  saves               Int @default(0)
+  shotsAgainst        Int @default(0)
+  pcSavesPct          Float?
+
+  // Subjektive Coach-Bewertung
+  coachRating         Float? // 1.0 – 10.0
+  notes               String?
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, date])
+  @@map("game_stats")
+}
+
+enum EventType {
+  GAME
+  TRAINING
+  TOURNAMENT
+  TEST_MATCH
+}
+
+enum HomeAway {
+  HOME
+  AWAY
+  NEUTRAL
+}
+
+// ============================================================
+// CONVERSATIONS — Gesprächsprotokolle
+// ============================================================
+
+model Conversation {
+  id        String   @id @default(cuid())
+  playerId  String
+  date      DateTime @default(now())
+  topic     ConversationTopic
+  mood      Mood     @default(NEUTRAL)
+  tags      String[]  // ["Führung", "Schule", "Karriere"]
+  summary   String   // kurze Zusammenfassung
+  notes     String?  // ausführlicher Inhalt
+  agreements String? // Vereinbarungen / nächste Schritte
+  confidential Boolean @default(false)
+
+  ledById String?
+  ledBy   User?   @relation("LedBy", fields: [ledById], references: [id])
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([playerId, date])
+  @@map("conversations")
+}
+
+enum ConversationTopic {
+  SEASON_REVIEW
+  GAME_ANALYSIS
+  PERSONAL
+  INJURY
+  CAREER
+  TEAM_DYNAMICS
+  PERFORMANCE
+  OTHER
+}
+
+enum Mood {
+  POSITIVE
+  NEUTRAL
+  TENSE
+  CRITICAL
+}
+
+// ============================================================
+// CHARACTER RATINGS — Charakterentwicklung
+// ============================================================
+
+model CharacterRating {
+  id        String   @id @default(cuid())
+  playerId  String
+  ratedAt   DateTime @default(now())
+
+  leadership      Float?  // 1-10
+  coachability    Float?
+  resilience      Float?
+  teamIntegration Float?
+  workEthic       Float?
+  pressureResponse Float?
+
+  notes     String?
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, ratedAt])
+  @@map("character_ratings")
+}
+
+// Subjektive Skill-Bewertung durch den Coach (0–10, null = nicht bewertet)
+model SkillAssessment {
+  id               String             @id @default(cuid())
+  playerId         String
+  date             DateTime           @default(now())
+  occasion         AssessmentOccasion @default(ALLGEMEIN)
+
+  baBag            Float? // BA/BAG
+  torschuss        Float?
+  feldschlenzer    Float?
+  oneVsOne         Float? // 1 gg. 1
+  indivDefense     Float? // indiv. Verteidigen
+  coaching         Float?
+  overall          Int?   // Gesamteindruck 0–100
+
+  strengths         String? // außergewöhnliche Stärken
+  developmentAreas  String? // Entwicklungsfelder
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([playerId, date])
+  @@map("skill_assessments")
+}
+
+enum AssessmentOccasion {
+  TESTSPIEL
+  LIGASPIEL
+  ALLGEMEIN
+}
+
+// ============================================================
+// TRAINING PLANS — Trainingspläne
+// ============================================================
+
+model TrainingPlan {
+  id          String   @id @default(cuid())
+  playerId    String
+  title       String
+  startDate   DateTime
+  endDate     DateTime
+  focusAreas  String[] // ["Sprungkraft", "Pass-Präzision"]
+  description String?
+  status      PlanStatus @default(ACTIVE)
+  contentJson Json?    // freie Struktur (Wochen, Übungen)
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([playerId])
+  @@map("training_plans")
+}
+
+enum PlanStatus {
+  ACTIVE
+  COMPLETED
+  PAUSED
+  ARCHIVED
+}
+
+// ============================================================
+// NOTES — Freie Notizen pro Spieler
+// ============================================================
+
+model Note {
+  id        String   @id @default(cuid())
+  playerId  String
+  title     String?
+  body      String
+  category  String?  // "Verletzung", "Schule", "Persönlich"
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([playerId])
+  @@map("notes")
+}
+
+// ============================================================
+// SCOUTING — Externe Spieler
+// ============================================================
+
+model ScoutingTarget {
+  id          String   @id @default(cuid())
+  firstName   String
+  lastName    String
+  birthDate   DateTime?
+  position    Position
+  currentClub String
+  status      ScoutingStatus @default(OBSERVING)
+  fitScore    Int?      // 0-100 (Gesamt)
+  tier        String?   // SOFORT | PERSPEKTIVE | BEOBACHTEN (Big-Board-Tier)
+  priority    Int       @default(2) // 1=hoch, 2=mittel, 3=niedrig
+  strengths   String[]
+  weaknesses  String[]
+  notes       String?
+
+  // Mannschaft, für die gescoutet wird (Pflicht bei neuen Einträgen;
+  // nullable nur für Alt-Einträge vor der Zuordnung)
+  teamId String?
+  team   Team?   @relation(fields: [teamId], references: [id], onDelete: SetNull)
+
+  reports ScoutingReport[]
+  audits  ScoutingAudit[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([teamId])
+  @@map("scouting_targets")
+}
+
+// Änderungsverlauf der Scouting-Stammdaten — ein Eintrag pro geändertem Feld
+model ScoutingAudit {
+  id        String   @id @default(cuid())
+  targetId  String
+  field     String
+  oldValue  String?
+  newValue  String?
+  changedBy String?
+  changedAt DateTime @default(now())
+
+  target ScoutingTarget @relation(fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@index([targetId, changedAt])
+  @@map("scouting_audit")
+}
+
+enum ScoutingStatus {
+  OBSERVING
+  CONTACT
+  TALKING
+  OFFER_MADE
+  SIGNED
+  REJECTED
+  ARCHIVED
+}
+
+model ScoutingReport {
+  id        String   @id @default(cuid())
+  targetId  String
+  date      DateTime
+  context   String   // "DM U21 vs. SV West"
+  rating    Float    // 1-10 (Ø der Kategorien, falls gesetzt)
+  // Bewertungsraster (1–10), optional
+  sTechnique Int?    // Technik
+  sTactics   Int?    // Taktik / Spielintelligenz
+  sAthletic  Int?    // Athletik
+  sMentality Int?    // Persönlichkeit / Mentalität
+  sGame      Int?    // Tor-/Defensivgefahr
+  recommendation String? // SIGN | WATCH | REJECT
+  notes     String
+  strengths String?
+  weaknesses String?
+
+  scoutId String?
+  scout   User?   @relation(fields: [scoutId], references: [id])
+
+  target ScoutingTarget @relation(fields: [targetId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([targetId, date])
+  @@map("scouting_reports")
+}
+
+// Brute-Force-Schutz fürs Login (Zähler je IP)
+model LoginThrottle {
+  id          String    @id @default(cuid())
+  ip          String    @unique
+  fails       Int       @default(0)
+  firstFailAt DateTime  @default(now())
+  lockedUntil DateTime?
+  updatedAt   DateTime  @updatedAt
+
+  @@map("login_throttle")
+}
+
+// Web-Push-Abos (Geräte, die Geburtstags-Benachrichtigungen bekommen)
+model PushSubscription {
+  id        String   @id @default(cuid())
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userId    String?  // angemeldeter Nutzer beim Abonnieren (für Team-Filter der Push)
+  createdAt DateTime @default(now())
+
+  @@map("push_subscriptions")
+}
+
+// ============================================================
+// TRAINING — Makroplan / Periodisierung (Team/Unterteam/TG)
+// ============================================================
+
+model SeasonPlan {
+  id            String    @id @default(cuid())
+  teamId        String?
+  subTeam       String?
+  trainingGroup String?
+  season        String
+  name          String
+  notes         String?
+  microTemplate Json?     // [{ weekday:1..7, label, focus, load }]
+  deletedAt     DateTime? // Papierkorb (Soft-Delete)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  phases   PlanPhase[]
+  keyDates PlanKeyDate[]
+  units    TrainingUnit[]
+
+  @@index([teamId])
+  @@map("season_plans")
+}
+
+model PlanPhase {
+  id           String   @id @default(cuid())
+  seasonPlanId String
+  name         String
+  kind         String   // VORBEREITUNG | AUFBAU | WETTKAMPF | UEBERGANG
+  startDate    DateTime
+  endDate      DateTime
+  focus        String?
+  intensity    String   @default("MED") // LOW | MED | HIGH
+  order        Int      @default(0)
+
+  plan  SeasonPlan     @relation(fields: [seasonPlanId], references: [id], onDelete: Cascade)
+  units TrainingUnit[]
+
+  @@index([seasonPlanId])
+  @@map("plan_phases")
+}
+
+model PlanKeyDate {
+  id           String   @id @default(cuid())
+  seasonPlanId String
+  date         DateTime
+  label        String
+  type         String   @default("SONSTIGES") // SPIEL | TURNIER | TESTTAG | SONSTIGES
+
+  plan SeasonPlan @relation(fields: [seasonPlanId], references: [id], onDelete: Cascade)
+
+  @@index([seasonPlanId, date])
+  @@map("plan_key_dates")
+}
+
+model TrainingUnit {
+  id            String   @id @default(cuid())
+  seasonPlanId  String?
+  phaseId       String?
+  teamId        String?
+  subTeam       String?
+  trainingGroup String?
+  date          DateTime
+  focus         String?
+  load          Int?     // geplante Belastung (1–10) / Minuten
+  content       String?
+  blocks        Json?    // [{ part:'Aufwärmen|Hauptteil|Ausklang|…', title, desc, minutes }]
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now()) @updatedAt
+
+  plan  SeasonPlan? @relation(fields: [seasonPlanId], references: [id], onDelete: SetNull)
+  phase PlanPhase?  @relation(fields: [phaseId], references: [id], onDelete: SetNull)
+
+  @@index([teamId, date])
+  @@index([seasonPlanId])
+  @@map("training_units")
+}
+
+// Übungs-/Drill-Bibliothek (wiederverwendbar in Trainingseinheiten)
+model Exercise {
+  id          String   @id @default(cuid())
+  title       String
+  part        String   @default("Hauptteil") // Aufwärmen|Hauptteil|Ausklang|Sonstiges
+  category    String?  // Athletik|Technik|Taktik|Standards|…
+  description String?
+  minutes     Int?
+  tags        String[]
+  imageUrl    String?  // Skizze/Foto (Supabase Storage, öffentlicher Bucket)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@map("exercises")
+}
+
+// Trainer-Notizen an beliebigen Objekten (Spielerin/Aufstellung/Einheit/Scouting/Allgemein).
+// Sichtbar für den Trainerstab (canEdit), nicht für Nur-Lesen.
+model TeamNote {
+  id         String   @id @default(cuid())
+  entityType String   // PLAYER | LINEUP | UNIT | SCOUT | GENERAL
+  entityId   String   // id des Objekts (oder 'general')
+  teamId     String?  // für Push-Zielgruppe
+  authorName String
+  authorRole String
+  body       String
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId, createdAt])
+  @@map("team_notes")
+}
+
+// Aufgaben im Trainerstab (zuweisbar, mit Fälligkeit).
+model CoachTodo {
+  id           String    @id @default(cuid())
+  title        String
+  done         Boolean   @default(false)
+  assigneeId   String?   // User.id
+  assigneeName String?
+  dueDate      DateTime?
+  teamId       String?
+  createdByName String
+  createdAt    DateTime  @default(now())
+
+  @@index([done, dueDate])
+  @@map("coach_todos")
+}
