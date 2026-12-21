@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { teamLabel } from '@/lib/labels'
 
-type Team = { id: string; name: string; category: string; season: string | null; seasonType: string }
+type Team = { id: string; name: string; category: string; season: string | null; seasonType: string | null }
 type Result = { total: number; created: number; skipped: { name: string; reason: string }[] }
 
 export function SpondImport({ teams }: { teams: Team[] }) {

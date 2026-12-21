@@ -276,7 +276,8 @@ export const SKILL_FIELDS = [
 // Trainingsgruppen (zusätzliche Kategorie neben Unterteam) — Single Source
 export const TRAINING_GROUPS = ['TG 1', 'TG 2'] as const
 
-export function seasonTypeLabel(t: string): string {
+export function seasonTypeLabel(t: string | null | undefined): string {
+  if (!t) return ''
   const map: Record<string, string> = { FELD: 'Feld', HALLE: 'Halle' }
   return map[t] || t
 }
@@ -284,10 +285,11 @@ export function seasonTypeLabel(t: string): string {
 // Einheitlicher Anzeigename einer Mannschaft. Die Saison ist optional und
 // wird nur angehängt, wenn sie gesetzt ist.
 export function teamLabel(
-  t: { category: string; seasonType: string; season?: string | null; name?: string | null },
+  t: { category: string; seasonType: string | null; season?: string | null; name?: string | null },
   opts: { withName?: boolean } = {},
 ): string {
-  const parts = [t.category, seasonTypeLabel(t.seasonType)]
+  const parts = [t.category]
+  if (t.seasonType) parts.push(seasonTypeLabel(t.seasonType))
   if (opts.withName && t.name) parts.push(t.name)
   if (t.season) parts.push(t.season)
   return parts.join(' · ')

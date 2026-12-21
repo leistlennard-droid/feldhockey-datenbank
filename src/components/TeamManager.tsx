@@ -10,7 +10,7 @@ type Team = {
   name: string
   season: string | null
   category: string
-  seasonType: string
+  seasonType: string | null
   archived?: boolean
   color?: string | null
   birthYearFrom?: number | null
@@ -94,11 +94,11 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
   const [name, setName] = useState('')
   const [category, setCategory] = useState('')
   const [season, setSeason] = useState('')
-  const [seasonType, setSeasonType] = useState('FELD')
+  const [seasonType, setSeasonType] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [editId, setEditId] = useState<string | null>(null)
-  const [edit, setEdit] = useState({ name: '', category: '', season: '', seasonType: 'FELD' })
+  const [edit, setEdit] = useState({ name: '', category: '', season: '', seasonType: '' })
 
   async function create(e: React.FormEvent) {
     e.preventDefault()
@@ -107,7 +107,7 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
     const res = await fetch('/api/teams', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, category, season: season.trim() || null, seasonType }),
+      body: JSON.stringify({ name, category, season: season.trim() || null, seasonType: seasonType || null }),
     })
     setBusy(false)
     if (res.ok) {
@@ -124,7 +124,7 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
     const res = await fetch(`/api/teams/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...edit, season: edit.season.trim() || null }),
+      body: JSON.stringify({ ...edit, season: edit.season.trim() || null, seasonType: edit.seasonType || null }),
     })
     setBusy(false)
     if (res.ok) {
@@ -207,8 +207,9 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
                 <input className="input" placeholder="HC Beispiel" required value={name} onChange={(e) => setName(e.target.value)} />
               </div>
               <div>
-                <label className="label">Feld / Halle *</label>
+                <label className="label">Feld / Halle <span className="text-ink-tertiary">(optional)</span></label>
                 <select className="select" value={seasonType} onChange={(e) => setSeasonType(e.target.value)}>
+                  <option value="">— keine Angabe —</option>
                   {SEASON_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </div>
@@ -246,7 +247,8 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
                     <div>
                       <label className="label">Feld / Halle</label>
                       <select className="select" value={edit.seasonType} onChange={(e) => setEdit({ ...edit, seasonType: e.target.value })}>
-                        {SEASON_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        <option value="">— keine Angabe —</option>
+                  {SEASON_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                       </select>
                     </div>
                     <div>
@@ -273,7 +275,7 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
                         {t.archived && <span className="pill ml-2">archiviert</span>}
                       </div>
                       <div className="text-xs text-ink-secondary">
-                        {t.name} · {seasonTypeLabel(t.seasonType)} · {t.season ?? <span className="italic text-ink-tertiary">ohne Saison</span>}
+                        {t.name}{t.seasonType ? ` · ${seasonTypeLabel(t.seasonType)}` : ''} · {t.season ?? <span className="italic text-ink-tertiary">ohne Saison</span>}
                         {t.birthYearFrom && ` · Jg. ${t.birthYearFrom}/${t.birthYearTo}`}
                       </div>
                     </div>
@@ -285,7 +287,7 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
                   <div className="flex flex-wrap gap-2 mt-3">
                     <button
                       className="btn text-xs"
-                      onClick={() => { setEditId(t.id); setEdit({ name: t.name, category: t.category, season: t.season ?? '', seasonType: t.seasonType }) }}
+                      onClick={() => { setEditId(t.id); setEdit({ name: t.name, category: t.category, season: t.season ?? '', seasonType: t.seasonType ?? '' }) }}
                     >
                       Bearbeiten
                     </button>
@@ -329,7 +331,8 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
                     <td><input className="input" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></td>
                     <td>
                       <select className="select" value={edit.seasonType} onChange={(e) => setEdit({ ...edit, seasonType: e.target.value })}>
-                        {SEASON_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        <option value="">— keine Angabe —</option>
+                  {SEASON_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                       </select>
                     </td>
                     <td><input className="input" placeholder="optional" value={edit.season} onChange={(e) => setEdit({ ...edit, season: e.target.value })} /></td>
@@ -349,9 +352,13 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
                     </td>
                     <td>{t.name}</td>
                     <td>
-                      <span className={`pill ${t.seasonType === 'HALLE' ? 'pill-info' : ''}`}>
-                        {seasonTypeLabel(t.seasonType)}
-                      </span>
+                      {t.seasonType ? (
+                        <span className={`pill ${t.seasonType === 'HALLE' ? 'pill-info' : ''}`}>
+                          {seasonTypeLabel(t.seasonType)}
+                        </span>
+                      ) : (
+                        <span className="text-ink-tertiary">—</span>
+                      )}
                     </td>
                     <td className={t.season ? 'text-ink-secondary' : 'text-ink-tertiary italic'}>
                       {t.season ?? 'ohne Saison'}
@@ -362,7 +369,7 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
                     <td className="text-right whitespace-nowrap">
                       <button
                         className="btn mr-1 align-middle"
-                        onClick={() => { setEditId(t.id); setEdit({ name: t.name, category: t.category, season: t.season ?? '', seasonType: t.seasonType }) }}
+                        onClick={() => { setEditId(t.id); setEdit({ name: t.name, category: t.category, season: t.season ?? '', seasonType: t.seasonType ?? '' }) }}
                       >
                         Bearbeiten
                       </button>

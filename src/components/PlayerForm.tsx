@@ -19,7 +19,7 @@ export type PlayerInitial = {
   teamId: string
 }
 
-type Team = { id: string; name: string; category: string; season: string | null; seasonType: string }
+type Team = { id: string; name: string; category: string; season: string | null; seasonType: string | null }
 
 export function PlayerForm({
   teams,

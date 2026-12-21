@@ -9,7 +9,7 @@ import { apiErrorMessage } from '@/lib/apiError'
 // Trainer-Zugriff übernehmen und die alten Mannschaften archivieren.
 const Schema = z.object({
   targetSeason: z.string().trim().min(4).max(20),
-  seasonType: z.enum(['FELD', 'HALLE']),
+  seasonType: z.enum(['FELD', 'HALLE']).nullish().transform((v) => v ?? null),
   archiveTeamIds: z.array(z.string()).default([]),
   teams: z
     .array(
@@ -49,7 +49,7 @@ export async function POST(req: Request) {
         })
         const byId = new Map(players.map((p) => [p.id, p]))
 
-        async function movePlayers(team: { id: string; category: string; name: string; season: string | null; seasonType: string }, ids: string[]) {
+        async function movePlayers(team: { id: string; category: string; name: string; season: string | null; seasonType: string | null }, ids: string[]) {
           const label = formatTeamLabel(team)
           const taken = new Set(
             (await tx.player.findMany({

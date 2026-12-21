@@ -17,7 +17,7 @@ export type WizardTeam = {
   category: string
   name: string
   season: string | null
-  seasonType: string
+  seasonType: string | null
   color: string | null
   label: string
   players: { id: string; name: string; birthYear: number; jersey: number | null }[]
@@ -42,7 +42,7 @@ export function SeasonWizard({ teams }: { teams: WizardTeam[] }) {
   }, [teams])
 
   const [source, setSource] = useState(seasons[0] ?? '')
-  const [seasonType, setSeasonType] = useState<'FELD' | 'HALLE'>('FELD')
+  const [seasonType, setSeasonType] = useState<'FELD' | 'HALLE' | ''>(teams.some((t) => t.seasonType === 'FELD') ? 'FELD' : '')
   const [target, setTarget] = useState(nextSeasonLabel(seasons[0]))
   const [offset, setOffset] = useState(0)
   const [withAdults, setWithAdults] = useState(false)
@@ -55,7 +55,7 @@ export function SeasonWizard({ teams }: { teams: WizardTeam[] }) {
 
   const startYear = seasonStartYear(target) ?? new Date().getFullYear()
   const sourceTeams = teams.filter(
-    (t) => t.season === source && t.seasonType === seasonType && (withAdults || parseCategory(t.category).age != null),
+    (t) => t.season === source && (t.seasonType ?? '') === seasonType && (withAdults || parseCategory(t.category).age != null),
   )
 
 
@@ -144,7 +144,7 @@ export function SeasonWizard({ teams }: { teams: WizardTeam[] }) {
     setErr(null)
     const body = {
       targetSeason: target.trim(),
-      seasonType,
+      seasonType: seasonType || null,
       archiveTeamIds: sourceTeams.filter((t) => archiveOf(t.id)).map((t) => t.id),
       teams: plans
         .map((pl) => {
@@ -215,7 +215,8 @@ export function SeasonWizard({ teams }: { teams: WizardTeam[] }) {
         </div>
         <div>
           <label className="label">Feld / Halle</label>
-          <select className="select" value={seasonType} onChange={(e) => { setSeasonType(e.target.value as 'FELD' | 'HALLE'); setAssign({}); setCounts({}) }}>
+          <select className="select" value={seasonType} onChange={(e) => { setSeasonType(e.target.value as 'FELD' | 'HALLE' | ''); setAssign({}); setCounts({}) }}>
+            <option value="">ohne Angabe</option>
             <option value="FELD">Feld</option>
             <option value="HALLE">Halle</option>
           </select>
@@ -241,7 +242,7 @@ export function SeasonWizard({ teams }: { teams: WizardTeam[] }) {
       </label>
 
       {sourceTeams.length === 0 && (
-        <div className="card text-sm text-ink-secondary">In dieser Saison gibt es keine Jugend-Mannschaften ({seasonType === 'FELD' ? 'Feld' : 'Halle'}). Jugend erkennt der Assistent an Kategorien wie „wU12“ oder „mU14.2“.</div>
+        <div className="card text-sm text-ink-secondary">In dieser Saison gibt es keine Jugend-Mannschaften ({seasonType === 'FELD' ? 'Feld' : seasonType === 'HALLE' ? 'Halle' : 'ohne Feld/Halle'}). Jugend erkennt der Assistent an Kategorien wie „wU12“ oder „mU14.2“.</div>
       )}
 
       {groups.map((g) => {

@@ -42,7 +42,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="de">
       <body>
-        {selectedId && !selected && <ResetTeamSelection />}
+        {session && selectedId && !selected && <ResetTeamSelection />}
         <header className="no-print sticky top-0 z-40 border-b border-border-tertiary bg-white/85 backdrop-blur-lg">
           <div className="max-w-7xl mx-auto px-4 h-14 md:h-16 flex items-center gap-3">
             <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0 shrink-0">
@@ -54,24 +54,28 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <div className="text-[11px] text-ink-tertiary truncate max-w-[220px]">{subtitle}</div>
               </div>
             </Link>
-            <div className="min-w-0 flex-1 lg:flex-none lg:w-48 xl:w-64">
-              <TeamSwitcher teams={teams} current={selectedId ?? 'ALL'} />
-            </div>
-            <div className="hidden lg:flex flex-1 justify-end min-w-0">
-              <MainNav isAdmin={isAdmin(session)} userName={session?.name ?? null} hiddenHrefs={hiddenHrefs} />
-            </div>
-            <div className="shrink-0">
-              <CommandPalette isAdmin={isAdmin(session)} hiddenHrefs={hiddenHrefs} />
-            </div>
+            {session && (
+              <>
+                <div className="min-w-0 flex-1 lg:flex-none lg:w-48 xl:w-64">
+                  <TeamSwitcher teams={teams} current={selectedId ?? 'ALL'} />
+                </div>
+                <div className="hidden lg:flex flex-1 justify-end min-w-0">
+                  <MainNav isAdmin={isAdmin(session)} userName={session?.name ?? null} hiddenHrefs={hiddenHrefs} />
+                </div>
+                <div className="shrink-0">
+                  <CommandPalette isAdmin={isAdmin(session)} hiddenHrefs={hiddenHrefs} />
+                </div>
+              </>
+            )}
           </div>
-          <AreaStripe isAdmin={isAdmin(session)} />
+          {session && <AreaStripe isAdmin={isAdmin(session)} />}
         </header>
         <main className="max-w-7xl mx-auto px-4 pt-5 md:pt-8 pb-28 lg:pb-12">
           <BirthdayBanner />
           <PushSetup />
           {children}
         </main>
-        <MobileNav isAdmin={isAdmin(session)} userName={session?.name ?? null} hiddenHrefs={hiddenHrefs} />
+        {session && <MobileNav isAdmin={isAdmin(session)} userName={session?.name ?? null} hiddenHrefs={hiddenHrefs} />}
       </body>
     </html>
   )
