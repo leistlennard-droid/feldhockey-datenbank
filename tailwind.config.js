@@ -26,6 +26,16 @@ module.exports = {
         warn: { DEFAULT: '#B7771A', bg: '#FDF2DF', text: '#85560C' },
         danger: { DEFAULT: '#CC3F37', bg: '#FCE8E6', text: '#A3302A' },
         border: { tertiary: '#E6E2DA', strong: '#D2CCC1' },
+        // Bereichsfarben: nur für Orientierung (Symbol, Streifen, aktive Navigation), nie für Status
+        area: {
+          heute: '#C2583A',
+          kader: '#4A6A8C',
+          training: '#5B7F5E',
+          spieltag: '#5B5BA6',
+          leistung: '#84577A',
+          scouting: '#8A6A3E',
+          verwaltung: '#8A847B',
+        },
       },
       borderRadius: {
         lg: '0.625rem',

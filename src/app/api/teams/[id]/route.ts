@@ -17,6 +17,7 @@ const TeamPatchSchema = z.object({
   category: z.string().trim().min(1).optional(),
   seasonType: z.enum(['FELD', 'HALLE']).nullable().optional(),
   archived: z.boolean().optional(),
+  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).nullable().optional(),
   showSubTeam: z.boolean().optional(),
   showTrainingGroup: z.boolean().optional(),
   showCoachScore: z.boolean().optional(),
@@ -35,23 +36,25 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   }
 }
 
-// Standard: blockt, wenn noch Spielerinnen im Team sind.
-// ?force=true → Team inkl. aller Spielerinnen & deren Daten endgültig löschen.
+// Blockt, solange noch Spielerinnen (auch archivierte) im Team sind: deren
+// Historie (Tests, Gespräche, Verletzungen) darf nicht mit dem Team verschwinden.
+// Alte Mannschaften stattdessen archivieren oder Spielerinnen vorher verschieben.
 export async function DELETE(req: Request, { params }: { params: { id: string } }) {
   if (!isAdmin(getSession())) {
     return NextResponse.json({ error: 'Nur Admins dürfen Mannschaften löschen.' }, { status: 403 })
   }
   try {
-    const force = new URL(req.url).searchParams.get('force') === 'true'
     const count = await prisma.player.count({ where: { teamId: params.id } })
-    if (count > 0 && !force) {
+    if (count > 0) {
       return NextResponse.json(
-        { error: `Team hat noch ${count} Spielerin(nen). Mit „endgültig löschen" inkl. Spielerinnen entfernen oder Spielerinnen verschieben.` },
+        {
+          error: `Mannschaft hat noch ${count} Spielerin(nen). Bitte archivieren oder die Spielerinnen im Kader in eine andere Mannschaft verschieben.`,
+        },
         { status: 400 },
       )
     }
     await prisma.team.delete({ where: { id: params.id } })
-    return NextResponse.json({ ok: true, deletedPlayers: count })
+    return NextResponse.json({ ok: true })
   } catch (e: any) {
     return NextResponse.json({ error: apiErrorMessage(e) }, { status: 400 })
   }

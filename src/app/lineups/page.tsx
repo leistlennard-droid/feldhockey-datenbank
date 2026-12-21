@@ -63,7 +63,10 @@ export default async function LineupsPage() {
               </tr>
             ))}
             {lineups.length === 0 && (
-              <tr><td colSpan={7} className="text-center text-ink-secondary py-4">Noch keine Aufstellungen.</td></tr>
+              <tr><td colSpan={7}>
+                <span className="block font-semibold text-ink-primary">Noch keine Aufstellung</span>
+                <span className="block mt-1">Am schnellsten: im Kader die Spielerinnen für das Spiel auswählen und „Aufstellung erstellen“ tippen.</span>
+              </td></tr>
             )}
           </tbody>
         </table>

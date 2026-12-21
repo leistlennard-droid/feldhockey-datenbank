@@ -22,6 +22,7 @@ type Props<T> = {
   onRowClick?: (row: T) => void
   rowClassName?: (row: T) => string
   emptyText?: string
+  compact?: boolean
 }
 
 export function SortableTable<T>({
@@ -32,6 +33,7 @@ export function SortableTable<T>({
   onRowClick,
   rowClassName,
   emptyText = 'Keine Einträge.',
+  compact = false,
 }: Props<T>) {
   const [sortKey, setSortKey] = useState<string | null>(initialSort?.key ?? null)
   const [dir, setDir] = useState<'asc' | 'desc'>(initialSort?.dir ?? 'asc')
@@ -77,7 +79,7 @@ export function SortableTable<T>({
 
   return (
     <div className="overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0">
-    <table className="table-list md:min-w-[560px]">
+    <table className={`table-list md:min-w-[560px] ${compact ? 'table-compact' : ''}`}>
       <thead>
         <tr>
           {columns.map((c) => {
@@ -107,7 +109,7 @@ export function SortableTable<T>({
         {sorted.map((row) => (
           <tr
             key={rowKey(row)}
-            className={`${onRowClick ? 'hover:bg-bg-secondary cursor-pointer' : ''} ${rowClassName?.(row) ?? ''}`}
+            className={`group/row ${onRowClick ? 'hover:bg-bg-secondary cursor-pointer' : ''} ${rowClassName?.(row) ?? ''}`}
             onClick={onRowClick ? () => onRowClick(row) : undefined}
           >
             {columns.map((c) => (

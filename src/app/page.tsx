@@ -1,12 +1,13 @@
 import Link from 'next/link'
 import { prisma } from '@/lib/prisma'
-import { calculateAge } from '@/lib/labels'
-import { playerTeamWhere, getSelectedTeamId } from '@/lib/team'
+import { calculateAge, teamLabel } from '@/lib/labels'
+import { playerTeamWhere, getSelectedTeamId, getTeams } from '@/lib/team'
 import { KaderTable, type KaderRow } from '@/components/KaderTable'
 import { UpcomingBirthdays } from '@/components/UpcomingBirthdays'
 import { getPerms } from '@/lib/permissions'
 import { loadCornerJobs, toRoleViews } from '@/lib/corner'
 import { NoAccess } from '@/components/NoAccess'
+import { getSession, canMedical } from '@/lib/session'
 
 export const dynamic = 'force-dynamic'
 
@@ -98,6 +99,7 @@ export default async function Home({
       trainingGroup: p.trainingGroup ?? null,
       jersey: p.jerseyNumber ?? null,
       age: calculateAge(p.birthDate),
+      birthYear: p.birthDate.getUTCFullYear(),
       isCaptain: p.isCaptain,
       coachScore: lastRated?.coachRating ?? null,
       status: p.status,
@@ -174,6 +176,10 @@ export default async function Home({
           visible={visibleColumns}
           editable={perms.KADER.edit}
           cornerJobs={await loadCornerJobs()}
+          medical={canMedical(getSession())}
+          teams={(await getTeams())
+            .filter((t) => !t.archived)
+            .map((t) => ({ id: t.id, label: teamLabel(t, { withName: true }) }))}
         />
       </div>
     </div>

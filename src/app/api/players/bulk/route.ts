@@ -3,11 +3,12 @@ import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { POSITION_VALUES } from '@/lib/labels'
 import { apiErrorMessage } from '@/lib/apiError'
-import { denyPlayers } from '@/lib/access'
+import { denyPlayers, denyTeam } from '@/lib/access'
+import { formatTeamLabel } from '@/lib/team'
 
 const Schema = z.object({
   ids: z.array(z.string().min(1)).min(1),
-  action: z.enum(['archive', 'delete', 'setPosition', 'setSubTeam', 'setTrainingGroup']),
+  action: z.enum(['archive', 'delete', 'setPosition', 'setSubTeam', 'setTrainingGroup', 'setTeam']),
   value: z.string().nullable().optional(),
   reason: z.string().nullable().optional(),
 })
@@ -22,9 +23,28 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Ungültige Position.' }, { status: 400 })
     }
 
+    // Mannschaftswechsel (z.B. Saisonwechsel Jugend): Zielteam muss erlaubt sein
+    let targetTeam: Awaited<ReturnType<typeof prisma.team.findUnique>> = null
+    let takenNumbers = new Set<number>()
+    if (d.action === 'setTeam') {
+      if (!d.value) return NextResponse.json({ error: 'Keine Mannschaft gewählt.' }, { status: 400 })
+      const deniedTeam = denyTeam(d.value)
+      if (deniedTeam) return deniedTeam
+      targetTeam = await prisma.team.findUnique({ where: { id: d.value } })
+      if (!targetTeam) return NextResponse.json({ error: 'Mannschaft nicht gefunden.' }, { status: 404 })
+      const taken = await prisma.player.findMany({
+        where: { teamId: targetTeam.id, jerseyNumber: { not: null } },
+        select: { jerseyNumber: true },
+      })
+      takenNumbers = new Set(taken.map((t) => t.jerseyNumber as number))
+    }
+
     const players = await prisma.player.findMany({
       where: { id: { in: d.ids } },
-      select: { id: true, firstName: true, lastName: true, position: true, subTeam: true, trainingGroup: true, status: true },
+      select: {
+        id: true, firstName: true, lastName: true, position: true, subTeam: true, trainingGroup: true,
+        status: true, teamId: true, jerseyNumber: true,
+      },
     })
 
     let updated = 0
@@ -61,6 +81,35 @@ export async function POST(req: Request) {
               data: { playerId: p.id, field: 'subTeam', oldValue: p.subTeam ?? null, newValue: next },
             }),
           ])
+          updated++
+        } else if (d.action === 'setTeam' && targetTeam) {
+          if (p.teamId === targetTeam.id) { skipped.push({ name, reason: 'bereits in dieser Mannschaft' }); continue }
+          // Rückennummer ist je Mannschaft eindeutig: bei Konflikt entfernen
+          const dropNumber = p.jerseyNumber != null && takenNumbers.has(p.jerseyNumber)
+          const now = new Date()
+          await prisma.$transaction([
+            prisma.player.update({
+              where: { id: p.id },
+              data: { teamId: targetTeam.id, ...(dropNumber ? { jerseyNumber: null } : {}) },
+            }),
+            prisma.playerAudit.create({
+              data: { playerId: p.id, field: 'teamId', oldValue: p.teamId, newValue: targetTeam.id },
+            }),
+            ...(dropNumber
+              ? [prisma.playerAudit.create({
+                  data: { playerId: p.id, field: 'jerseyNumber', oldValue: String(p.jerseyNumber), newValue: null },
+                })]
+              : []),
+            prisma.teamMembership.updateMany({
+              where: { playerId: p.id, toDate: null },
+              data: { toDate: now },
+            }),
+            prisma.teamMembership.create({
+              data: { playerId: p.id, teamId: targetTeam.id, teamLabel: formatTeamLabel(targetTeam), fromDate: now },
+            }),
+          ])
+          if (p.jerseyNumber != null && !dropNumber) takenNumbers.add(p.jerseyNumber)
+          if (dropNumber) skipped.push({ name, reason: `verschoben, Rückennummer #${p.jerseyNumber} war belegt und wurde entfernt` })
           updated++
         } else if (d.action === 'setTrainingGroup') {
           const next = d.value && d.value.trim() ? d.value.trim() : null

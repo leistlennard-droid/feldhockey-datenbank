@@ -1,10 +1,12 @@
+import { ResetTeamSelection } from '@/components/ResetTeamSelection'
 import './globals.css'
 import type { Metadata, Viewport } from 'next'
 import Link from 'next/link'
 import { getTeams, getSelectedTeamId } from '@/lib/team'
 import { teamLabel } from '@/lib/labels'
 import { TeamSwitcher } from '@/components/TeamSwitcher'
-import { MainNav, MobileNav } from '@/components/MainNav'
+import { MainNav, MobileNav, AreaStripe } from '@/components/MainNav'
+import { CommandPalette } from '@/components/CommandPalette'
 import { PushSetup } from '@/components/PushSetup'
 import { BirthdayBanner } from '@/components/BirthdayBanner'
 import { getSession, isAdmin } from '@/lib/session'
@@ -40,30 +42,35 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="de">
       <body>
+        {session && selectedId && !selected && <ResetTeamSelection />}
         <header className="no-print sticky top-0 z-40 border-b border-border-tertiary bg-white/85 backdrop-blur-lg">
           <div className="max-w-7xl mx-auto px-4 h-14 md:h-16 flex items-center gap-3">
             <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0 shrink-0">
               <div className="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-accent to-[#9C4A31] text-white flex items-center justify-center font-semibold shadow-sm">
                 H
               </div>
-              <div className="min-w-0 hidden sm:block">
+              <div className="min-w-0 hidden sm:block lg:hidden xl:block">
                 <div className="text-sm font-semibold leading-tight truncate">Hockey Hub</div>
                 <div className="text-[11px] text-ink-tertiary truncate max-w-[220px]">{subtitle}</div>
               </div>
             </Link>
             {session && (
               <>
-                <div className="min-w-0 flex-1 md:flex-none md:w-64 lg:w-72">
+                <div className="min-w-0 flex-1 lg:flex-none lg:w-48 xl:w-64">
                   <TeamSwitcher teams={teams} current={selectedId ?? 'ALL'} />
                 </div>
-                <div className="hidden md:flex flex-1 justify-end min-w-0">
+                <div className="hidden lg:flex flex-1 justify-end min-w-0">
                   <MainNav isAdmin={isAdmin(session)} userName={session?.name ?? null} hiddenHrefs={hiddenHrefs} />
+                </div>
+                <div className="shrink-0">
+                  <CommandPalette isAdmin={isAdmin(session)} hiddenHrefs={hiddenHrefs} />
                 </div>
               </>
             )}
           </div>
+          {session && <AreaStripe isAdmin={isAdmin(session)} />}
         </header>
-        <main className="max-w-7xl mx-auto px-4 pt-5 md:pt-8 pb-28 md:pb-12">
+        <main className="max-w-7xl mx-auto px-4 pt-5 md:pt-8 pb-28 lg:pb-12">
           <BirthdayBanner />
           <PushSetup />
           {children}

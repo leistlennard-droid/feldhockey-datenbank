@@ -21,9 +21,9 @@ const MOODS = [
   ['CRITICAL', 'kritisch'],
 ] as const
 
-export function NewConversationForm({ playerId }: { playerId: string }) {
+export function NewConversationForm({ playerId, defaultOpen = false }: { playerId: string; defaultOpen?: boolean }) {
   const router = useRouter()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
   const [topic, setTopic] = useState('PERSONAL')
   const [mood, setMood] = useState('NEUTRAL')

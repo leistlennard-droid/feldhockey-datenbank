@@ -24,6 +24,10 @@ model Team {
   category   String     // z.B. "Damen 1", "wU12.1", "wU12.2"
   seasonType SeasonType? // Feld- vs. Hallensaison, optional (leer = ohne Angabe)
   archived   Boolean    @default(false) // archiviert = aus Auswahl/Switcher ausgeblendet
+  color      String?    // Erkennungsfarbe der Mannschaft (Hex), z.B. "#4A6A8C"
+  // Jugend: Jahrgänge dieser Mannschaft (z.B. 2014–2015), gesetzt vom Saisonwechsel
+  birthYearFrom Int?
+  birthYearTo   Int?
   // Kader-Tabelle: welche Spalten für dieses Team angezeigt werden
   showSubTeam       Boolean @default(true)
   showTrainingGroup Boolean @default(true)
@@ -180,6 +184,8 @@ model User {
   isActive       Boolean  @default(true)
   lastLoginAt    DateTime?
   createdAt      DateTime @default(now())
+  // Eigenes Dashboard: { order: string[], hidden: string[] } (null = Vorlage der Rolle)
+  dashboardLayout Json?
 
   conversationsLed Conversation[]   @relation("LedBy")
   scoutingReports  ScoutingReport[]

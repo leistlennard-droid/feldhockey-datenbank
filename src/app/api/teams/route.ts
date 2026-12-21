@@ -15,6 +15,7 @@ const TeamSchema = z.object({
   season: optionalSeason,
   category: z.string().trim().min(1),
   seasonType: z.enum(['FELD', 'HALLE']).nullish().transform((v) => v ?? null),
+  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).nullable().optional(),
 })
 
 export async function GET() {
