@@ -5,11 +5,11 @@ import { POSITION_VALUES } from '@/lib/labels'
 import { canAccessTeam, getSession } from '@/lib/session'
 import { apiErrorMessage } from '@/lib/apiError'
 
-// Alt-Einträge ohne Mannschaft sind für alle sichtbar, die Scouting sehen
-// dürfen (damit sie zugeordnet werden können); sonst gilt die Team-Freigabe.
+// Alt-Einträge ohne Mannschaft sieht nur, wer alle Teams sehen darf (Admin),
+// damit niemand Scouting einer fremden Mannschaft zu Gesicht bekommt.
 function canAccessTarget(teamId: string | null): boolean {
   const s = getSession()
-  return teamId == null ? !!s : canAccessTeam(s, teamId)
+  return teamId == null ? !!s && s.teams === '*' : canAccessTeam(s, teamId)
 }
 
 const TargetPatchSchema = z.object({
