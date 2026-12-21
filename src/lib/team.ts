@@ -12,7 +12,7 @@ export function formatTeamLabel(t: {
   category: string
   name: string
   season: string | null
-  seasonType: string
+  seasonType: string | null
 }): string {
   return teamLabel(t, { withName: true })
 }
@@ -20,7 +20,9 @@ export function formatTeamLabel(t: {
 // Teams, die die aktuelle Session sehen darf (Admin/'*' = alle).
 export async function getTeams() {
   const s = getSession()
-  const where = s && s.teams !== '*' ? { id: { in: s.teams } } : {}
+  // Ohne Login keine Mannschaftsnamen preisgeben (z. B. auf der Login-Seite).
+  if (!s) return []
+  const where = s.teams !== '*' ? { id: { in: s.teams } } : {}
   return prisma.team.findMany({
     where,
     orderBy: [{ category: 'asc' }, { name: 'asc' }],

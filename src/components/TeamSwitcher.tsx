@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { teamLabel } from '@/lib/labels'
 
-type Team = { id: string; name: string; category: string; season: string | null; seasonType: string }
+type Team = { id: string; name: string; category: string; season: string | null; seasonType: string | null }
 
 export function TeamSwitcher({ teams, current }: { teams: Team[]; current: string }) {
   const router = useRouter()

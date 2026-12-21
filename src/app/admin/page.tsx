@@ -22,7 +22,7 @@ export default async function AdminPage() {
   })
   const teamOpts = teams.map((t) => ({
     id: t.id,
-    label: `${t.category} · ${seasonTypeLabel(t.seasonType)} · ${t.name}`,
+    label: [t.category, seasonTypeLabel(t.seasonType), t.name].filter(Boolean).join(' · '),
   }))
 
   return (

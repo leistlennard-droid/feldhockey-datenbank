@@ -209,7 +209,7 @@ export default async function PlayerPage({ params }: { params: { id: string } })
               {player.isCaptain && <span className="ml-2 text-sm text-warn">©</span>}
             </h1>
             <div className="text-sm text-ink-secondary">
-              {player.team.category} · {seasonTypeLabel(player.team.seasonType)} ·{' '}
+              {player.team.category}{player.team.seasonType ? ` · ${seasonTypeLabel(player.team.seasonType)}` : ''} ·{' '}
               {player.team.name}
               {player.subTeam && <> · <span className="font-medium text-ink-primary">{player.subTeam}</span></>}
               {' · '}{positionLabel(player.position)}
