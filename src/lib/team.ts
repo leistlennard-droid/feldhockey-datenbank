@@ -12,7 +12,7 @@ export function formatTeamLabel(t: {
   category: string
   name: string
   season: string | null
-  seasonType: string
+  seasonType: string | null
 }): string {
   return teamLabel(t, { withName: true })
 }

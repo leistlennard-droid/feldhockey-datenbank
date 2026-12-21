@@ -14,7 +14,7 @@ const TeamSchema = z.object({
   name: z.string().trim().min(1),
   season: optionalSeason,
   category: z.string().trim().min(1),
-  seasonType: z.enum(['FELD', 'HALLE']).default('FELD'),
+  seasonType: z.enum(['FELD', 'HALLE']).nullish().transform((v) => v ?? null),
 })
 
 export async function GET() {
@@ -29,15 +29,15 @@ export async function POST(req: Request) {
   try {
     const body = await req.json()
     const data = TeamSchema.parse(body)
-    // Der Unique-Index greift bei leerer Saison nicht (NULL ≠ NULL) → selbst prüfen.
-    if (data.season === null) {
+    // Der Unique-Index greift bei leeren Feldern nicht (NULL ≠ NULL) → selbst prüfen.
+    if (data.season === null || data.seasonType === null) {
       const dup = await prisma.team.findFirst({
-        where: { category: data.category, name: data.name, seasonType: data.seasonType, season: null },
+        where: { category: data.category, name: data.name, seasonType: data.seasonType, season: data.season },
         select: { id: true },
       })
       if (dup) {
         return NextResponse.json(
-          { error: 'Diese Mannschaft gibt es ohne Saison bereits.' },
+          { error: 'Diese Mannschaft gibt es bereits.' },
           { status: 400 },
         )
       }
