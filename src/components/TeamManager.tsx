@@ -125,10 +125,10 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
 
   async function remove(id: string, players: number) {
     if (players > 0) {
-      if (!confirm(`Team inkl. ${players} Spielerin(nen) und allen deren Daten ENDGÜLTIG löschen?`)) return
-      const res = await fetch(`/api/teams/${id}?force=true`, { method: 'DELETE' })
-      if (res.ok) router.refresh()
-      else setError((await res.json()).error ?? 'Fehler beim Löschen')
+      setError(
+        `Die Mannschaft hat noch ${players} Spielerin(nen). Archiviere sie oder verschiebe die Spielerinnen ` +
+          `im Kader (auswählen → „In Mannschaft verschieben“), dann lässt sie sich löschen.`,
+      )
       return
     }
     if (!confirm('Team wirklich löschen?')) return

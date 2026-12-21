@@ -44,6 +44,7 @@ export type KaderRow = {
   trainingGroup: string | null
   jersey: number | null
   age: number
+  birthYear?: number
   isCaptain: boolean
   coachScore: number | null
   status: string
@@ -89,7 +90,9 @@ export function KaderTable({
   visible = {},
   editable = true,
   cornerJobs = [],
+  teams = [],
 }: {
+  teams?: { id: string; label: string }[]
   rows: KaderRow[]
   teamId?: string | null
   initialSub?: string
@@ -109,6 +112,7 @@ export function KaderTable({
   const [onlyAttention, setOnlyAttention] = useState(false)
   const [sub, setSub] = useState(initialSub)
   const [tg, setTg] = useState(initialTg)
+  const [year, setYear] = useState('')
   // Statistik-Chips ändern die URL (?sub / ?tg) → Filter synchronisieren,
   // ohne Suche/Position/Auswahl zurückzusetzen.
   useEffect(() => { setSub(initialSub) }, [initialSub])
@@ -118,6 +122,8 @@ export function KaderTable({
   const [bulkPos, setBulkPos] = useState(POSITIONS[0].value)
   const [bulkSub, setBulkSub] = useState('')
   const [bulkTg, setBulkTg] = useState('')
+  const moveTargets = teams.filter((t) => t.id !== teamId)
+  const [bulkTeam, setBulkTeam] = useState('')
   const [bulkReason, setBulkReason] = useState(BULK_REASONS[0])
   const [bulkBusy, setBulkBusy] = useState(false)
   const [bulkMsg, setBulkMsg] = useState<string | null>(null)
@@ -137,6 +143,11 @@ export function KaderTable({
     [rows],
   )
 
+  const birthYears = useMemo(
+    () => Array.from(new Set(rows.map((r) => r.birthYear).filter((y): y is number => !!y))).sort((a, b) => b - a),
+    [rows],
+  )
+
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase()
     return rows.filter((r) => {
@@ -146,11 +157,12 @@ export function KaderTable({
       if (onlyAttention && !r.needsAttention) return false
       if (sub && (r.subTeam ?? '') !== sub) return false
       if (tg && (r.trainingGroup ?? '') !== tg) return false
+      if (year && String(r.birthYear ?? '') !== year) return false
       if (stat === 'ACTIVE') return r.status !== 'INACTIVE'
       if (stat && r.status !== stat) return false
       return true
     })
-  }, [rows, q, pos, corner, onlyAttention, sub, tg, stat])
+  }, [rows, q, pos, corner, onlyAttention, sub, tg, year, stat])
 
   const [showFilters, setShowFilters] = useState(false)
 
@@ -175,6 +187,11 @@ export function KaderTable({
     const ids = filtered.filter((r) => selected.has(r.id)).map((r) => r.id)
     if (ids.length === 0) return
     if (action === 'archive' && !confirm(`${ids.length} Spielerin(nen) archivieren?`)) return
+    if (action === 'setTeam') {
+      const target = teams.find((t) => t.id === value)
+      if (!target) return
+      if (!confirm(`${ids.length} Spielerin(nen) nach „${target.label}“ verschieben? Alle Daten bleiben erhalten.`)) return
+    }
     if (
       action === 'delete' &&
       !confirm(
@@ -386,7 +403,7 @@ export function KaderTable({
     if (c.key === 'coachScore') return showScore && hasScore
     return true
   })
-  const moreFilters = [corner, sub, tg].filter(Boolean).length
+  const moreFilters = [corner, sub, tg, year].filter(Boolean).length
 
   return (
     <div>
@@ -411,7 +428,7 @@ export function KaderTable({
         <select className="select max-w-[190px]" value={stat} onChange={(e) => setStat(e.target.value)}>
           {STATUS_OPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
-        {(cornerJobs.length > 0 || (showSub && subTeams.length > 0) || (showTg && trainingGroups.length > 0)) && (
+        {(birthYears.length > 1 || cornerJobs.length > 0 || (showSub && subTeams.length > 0) || (showTg && trainingGroups.length > 0)) && (
           <button
             type="button"
             className={`btn text-xs ${moreFilters > 0 ? 'border-accent/50 text-accent-light' : ''}`}
@@ -426,6 +443,12 @@ export function KaderTable({
         </span>
         {showFilters && (
           <div className="w-full flex flex-wrap gap-2">
+            {birthYears.length > 1 && (
+              <select className="select max-w-[150px]" value={year} onChange={(e) => setYear(e.target.value)}>
+                <option value="">Alle Jahrgänge</option>
+                {birthYears.map((y) => <option key={y} value={String(y)}>Jahrgang {y}</option>)}
+              </select>
+            )}
             {cornerJobs.length > 0 && (
               <select className="select max-w-[190px]" value={corner} onChange={(e) => setCorner(e.target.value)}>
                 <option value="">Alle Eckenjobs</option>
@@ -501,6 +524,25 @@ export function KaderTable({
                 </button>
               </div>
             </div>
+            {moveTargets.length > 0 && (
+              <div>
+                <label className="label">In Mannschaft verschieben</label>
+                <div className="flex gap-1">
+                  <select className="select" value={bulkTeam} onChange={(e) => setBulkTeam(e.target.value)}>
+                    <option value="">Mannschaft wählen …</option>
+                    {moveTargets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                  </select>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={bulkBusy || !bulkTeam}
+                    onClick={() => bulk('setTeam', bulkTeam)}
+                  >
+                    Verschieben
+                  </button>
+                </div>
+              </div>
+            )}
             <div>
               <label className="label">Archivieren – Grund</label>
               <div className="flex gap-1">
