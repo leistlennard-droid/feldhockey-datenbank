@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { prisma } from '@/lib/prisma'
-import { coachRoleLabel, COACH_ROLE_VALUES, coachTalkKindLabel, formatDate, teamLabel } from '@/lib/labels'
+import { teamLabel } from '@/lib/labels'
 import { getSelectedTeamId, getTeams, staffWhere } from '@/lib/team'
 import { getPerms } from '@/lib/permissions'
 import { getSession, isAdmin } from '@/lib/session'
@@ -8,6 +8,7 @@ import { todayBerlin } from '@/lib/coach'
 import { NoAccess } from '@/components/NoAccess'
 import { EmptyState } from '@/components/EmptyState'
 import { NewScoutingTargetForm } from '@/components/NewScoutingTargetForm'
+import { CoachTable } from '@/components/CoachTable'
 import { CoachAgreements } from '@/components/CoachAgreements'
 import { ScoutingOverview } from '@/components/ScoutingOverview'
 
@@ -89,11 +90,6 @@ export default async function TrainerPage({ searchParams }: { searchParams: { ta
         coachAgreements: { where: { status: 'OPEN' }, select: { dueDate: true } },
       },
     })
-    const rank = (r: string | null) => {
-      const i = COACH_ROLE_VALUES.findIndex((v) => v === r)
-      return i < 0 ? 99 : i
-    }
-    coaches.sort((a, b) => rank(a.coachRole) - rank(b.coachRole))
     return (
       <div className="card">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -109,35 +105,21 @@ export default async function TrainerPage({ searchParams }: { searchParams: { ta
             />
           )}
         </div>
-        {coaches.length === 0 ? (
-          <p className="text-sm text-ink-secondary">
-            Noch niemand im Trainerteam. Lege die Trainer deines Vereins an oder übernimm Kandidaten aus ihrem Profil.
-          </p>
-        ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {coaches.map((c) => {
-              const last = c.coachTalks[0]
-              const overdue = c.coachAgreements.filter((a) => a.dueDate && isoDay(a.dueDate)! < today).length
-              return (
-                <Link key={c.id} href={`/trainer/${c.id}`} className="rounded-xl border border-border-tertiary p-3 hover:bg-bg-secondary/50 transition-colors">
-                  <div className="font-medium">{c.firstName} {c.lastName}</div>
-                  <div className="text-xs text-ink-secondary">
-                    {[coachRoleLabel(c.coachRole), c.targetTeam, c.license].filter(Boolean).join(' · ')}
-                  </div>
-                  <div className="text-xs text-ink-secondary mt-2">
-                    {last ? `Letztes Gespräch: ${formatDate(last.date)} (${coachTalkKindLabel(last.kind)})` : 'Noch kein Gespräch'}
-                  </div>
-                  {c.coachAgreements.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mt-2">
-                      <span className="pill">{c.coachAgreements.length} offen</span>
-                      {overdue > 0 && <span className="pill pill-danger">{overdue} überfällig</span>}
-                    </div>
-                  )}
-                </Link>
-              )
-            })}
-          </div>
-        )}
+        <CoachTable
+          rows={coaches.map((c) => ({
+            id: c.id,
+            name: `${c.firstName} ${c.lastName}`,
+            sortName: `${c.lastName} ${c.firstName}`,
+            role: c.coachRole,
+            team: c.targetTeam,
+            license: c.license,
+            lastTalk: c.coachTalks[0]
+              ? { date: isoDay(c.coachTalks[0].date)!, kind: c.coachTalks[0].kind }
+              : null,
+            open: c.coachAgreements.length,
+            overdue: c.coachAgreements.filter((a) => a.dueDate && isoDay(a.dueDate)! < today).length,
+          }))}
+        />
       </div>
     )
   }
