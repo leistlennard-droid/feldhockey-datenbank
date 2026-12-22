@@ -269,6 +269,15 @@ export function coachRoleLabel(r: string | null | undefined): string {
   return COACH_ROLES.find(([v]) => v === r)?.[1] ?? r
 }
 
+// Mannschaften eines Trainers: Namen als Kommaliste in ScoutingTarget.targetTeam
+// (bewusst Namen statt IDs, damit sie den Saisonwechsel überstehen)
+export function splitSquads(v: string | null | undefined): string[] {
+  return Array.from(new Set((v ?? '').split(',').map((s) => s.trim()).filter(Boolean)))
+}
+export function joinSquads(list: string[]): string {
+  return Array.from(new Set(list)).join(', ')
+}
+
 // Bewertungsraster je Trainer-Bericht
 export const COACH_CATEGORIES = [
   ['cTraining', 'Trainingsgestaltung'],
@@ -539,7 +548,7 @@ export function scoutingAuditFieldLabel(field: string): string {
     inClub: 'Trainerteam',
     coachRole: 'Rolle',
     license: 'Lizenz',
-    targetTeam: 'Vorgesehen für',
+    targetTeam: 'Mannschaften',
     availableFrom: 'Verfügbar ab',
     contact: 'Kontakt',
     experience: 'Stationen',

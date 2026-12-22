@@ -10,7 +10,7 @@ export type CoachRow = {
   name: string
   sortName: string // Nachname zuerst
   role: string | null
-  team: string | null
+  teams: string[]
   license: string | null
   lastTalk: { date: string; kind: string } | null // date = yyyy-mm-dd
   open: number
@@ -34,13 +34,13 @@ const columns: Column<CoachRow>[] = [
         </Link>
         {/* Handy: Rolle und Mannschaft unter dem Namen statt eigener Spalten */}
         <div className="md:hidden text-xs text-ink-secondary">
-          {[coachRoleLabel(r.role), r.team].filter(Boolean).join(' · ')}
+          {[coachRoleLabel(r.role), r.teams.join(', ')].filter(Boolean).join(' · ')}
         </div>
       </>
     ),
   },
   { key: 'role', label: 'Rolle', hideOnMobile: true, value: (r) => roleRank(r.role), render: (r) => coachRoleLabel(r.role) },
-  { key: 'team', label: 'Trainiert', hideOnMobile: true, value: (r) => r.team, render: (r) => r.team ?? '—' },
+  { key: 'team', label: 'Trainiert', hideOnMobile: true, value: (r) => r.teams.join(', '), render: (r) => r.teams.join(', ') || '—' },
   { key: 'license', label: 'Lizenz', hideOnMobile: true, value: (r) => r.license, render: (r) => r.license ?? '—' },
   {
     key: 'talk',

@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { prisma } from '@/lib/prisma'
-import { teamLabel } from '@/lib/labels'
+import { splitSquads, teamLabel } from '@/lib/labels'
 import { getSelectedTeamId, getTeams, staffWhere } from '@/lib/team'
 import { getPerms } from '@/lib/permissions'
 import { getSession, isAdmin } from '@/lib/session'
@@ -111,7 +111,7 @@ export default async function TrainerPage({ searchParams }: { searchParams: { ta
             name: `${c.firstName} ${c.lastName}`,
             sortName: `${c.lastName} ${c.firstName}`,
             role: c.coachRole,
-            team: c.targetTeam,
+            teams: splitSquads(c.targetTeam),
             license: c.license,
             lastTalk: c.coachTalks[0]
               ? { date: isoDay(c.coachTalks[0].date)!, kind: c.coachTalks[0].kind }
