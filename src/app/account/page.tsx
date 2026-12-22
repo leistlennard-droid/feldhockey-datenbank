@@ -1,6 +1,9 @@
 import { prisma } from '@/lib/prisma'
-import { getSession } from '@/lib/session'
+import { getSession, isAdmin } from '@/lib/session'
+import { getTeams } from '@/lib/team'
+import { teamLabel } from '@/lib/labels'
 import { AccountForm } from '@/components/AccountForm'
+import { BirthdayTeams } from '@/components/BirthdayTeams'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,7 +42,7 @@ export default async function AccountPage() {
 
   const user = await prisma.user.findUnique({
     where: { id: s.uid },
-    select: { email: true, name: true, role: true },
+    select: { email: true, name: true, role: true, birthdayMutedTeamIds: true },
   })
   if (!user) {
     return (
@@ -49,6 +52,11 @@ export default async function AccountPage() {
     )
   }
 
+  // Archivierte Mannschaften nur, solange dort noch Personen (und damit Geburtstage) sind
+  const teams = isAdmin(s)
+    ? (await getTeams()).filter((t) => !t.archived || t._count.players + t._count.scoutingTargets > 0)
+    : []
+
   return (
     <div>
       <h1 className="page-title mb-1">Mein Konto</h1>
@@ -56,6 +64,15 @@ export default async function AccountPage() {
         {user.name} · {roleLabel[user.role] ?? user.role}
       </p>
       <AccountForm email={user.email} />
+      {teams.length > 0 && (
+        <BirthdayTeams
+          teams={teams.map((t) => ({
+            id: t.id,
+            label: teamLabel(t, { withName: true }) + (t.archived ? ' (archiviert)' : ''),
+          }))}
+          initialMuted={user.birthdayMutedTeamIds}
+        />
+      )}
     </div>
   )
 }

@@ -115,7 +115,7 @@ export function PushSetup() {
       )}
       {state === 'enable' && (
         <>
-          <span className="flex-1">🎂 Push bei Geburtstagen einer Spielerin erhalten?</span>
+          <span className="flex-1">🎂 Push bei Geburtstagen im Team erhalten?</span>
           <button className="btn btn-primary" onClick={enable}>
             Benachrichtigungen aktivieren
           </button>

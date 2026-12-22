@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma'
 import webpush from 'web-push'
 import { buildBackup } from '@/lib/backup'
 import { notifyByRoleTeam } from '@/lib/push'
+import { loadBirthdayPeople, uniquePeople, type BirthdayPerson } from '@/lib/birthdays'
+import { DEFAULT_PERMS, loadPermMatrix } from '@/lib/permissions'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -126,13 +128,10 @@ export async function GET(req: Request) {
   const tMonth = get('month')
   const tYear = get('year')
 
-  // Aktive Spielerinnen — dieser Read hält Supabase wach
-  const players = await prisma.player.findMany({
-    where: { leftAt: null },
-    select: { firstName: true, lastName: true, birthDate: true, teamId: true },
-  })
+  // Aktive Spielerinnen + Trainerteam — dieser Read hält Supabase wach
+  const people = await loadBirthdayPeople({}, {})
 
-  const birthdays = players.filter((p) => {
+  const birthdays = people.filter((p) => {
     const d = new Date(p.birthDate)
     return d.getUTCDate() === tDay && d.getUTCMonth() + 1 === tMonth
   })
@@ -180,7 +179,7 @@ export async function GET(req: Request) {
     })
   }
 
-  // Push je Gerät auf die erlaubten Teams des zugeordneten Nutzers filtern.
+  // Push je Gerät: nur erlaubte und nicht abgewählte Teams des zugeordneten Nutzers.
   const subs = await prisma.pushSubscription.findMany()
   const userIds = Array.from(
     new Set(subs.map((s) => s.userId).filter((v): v is string => !!v)),
@@ -188,25 +187,30 @@ export async function GET(req: Request) {
   const users = userIds.length
     ? await prisma.user.findMany({
         where: { id: { in: userIds } },
-        select: { id: true, role: true, allowedTeamIds: true },
+        select: { id: true, role: true, isActive: true, allowedTeamIds: true, birthdayMutedTeamIds: true },
       })
     : []
   const userMap = new Map(users.map((u) => [u.id, u]))
-  const allowedFor = (userId: string | null): '*' | Set<string> => {
-    if (!userId) return '*' // Bootstrap/legacy → alle Teams
-    const u = userMap.get(userId)
-    if (!u || u.role === 'ADMIN' || u.allowedTeamIds.length === 0) return '*'
-    return new Set(u.allowedTeamIds)
+  const perms = await loadPermMatrix()
+  const wants = (userId: string | null, b: BirthdayPerson): boolean => {
+    const u = userId ? userMap.get(userId) : undefined
+    // Trainerteam ist vertraulich: Gerät ohne aktiven Nutzer (Bootstrap/legacy)
+    // bekommt nur Spielerinnen.
+    if (!u) return !b.staff
+    if (u.role === 'ADMIN') return (u.isActive || !b.staff) && !(b.teamId && u.birthdayMutedTeamIds.includes(b.teamId))
+    if (b.staff) {
+      // „Alle Mannschaften“ reicht nicht, es braucht die ausdrückliche Zuweisung.
+      const role = u.role === 'ATHLETIC' ? 'VIEWER' : u.role
+      const canView = (perms[role] ?? DEFAULT_PERMS.VIEWER).SCOUTING.view
+      return u.isActive && canView && !!b.teamId && u.allowedTeamIds.includes(b.teamId)
+    }
+    return u.allowedTeamIds.length === 0 || (!!b.teamId && u.allowedTeamIds.includes(b.teamId))
   }
 
   let sent = 0
   let pruned = 0
   for (const s of subs) {
-    const allowed = allowedFor(s.userId)
-    const list =
-      allowed === '*'
-        ? birthdays
-        : birthdays.filter((b) => b.teamId && allowed.has(b.teamId))
+    const list = uniquePeople(birthdays.filter((b) => wants(s.userId, b)))
     if (list.length === 0) continue // dieses Gerät bekommt heute nichts
     try {
       await webpush.sendNotification(
@@ -226,7 +230,7 @@ export async function GET(req: Request) {
   return NextResponse.json({
     date: `${tDay}.${tMonth}.`,
     birthdays: birthdays.length,
-    names: birthdays.map(nameOf),
+    names: birthdays.filter((b) => !b.staff).map(nameOf), // Trainerteam ist vertraulich
     sent,
     returnReminders,
     pruned,

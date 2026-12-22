@@ -192,6 +192,8 @@ model User {
   createdAt      DateTime @default(now())
   // Eigenes Dashboard: { order: string[], hidden: string[] } (null = Vorlage der Rolle)
   dashboardLayout Json?
+  // Geburtstagserinnerung: abgewählte Mannschaften (leer = alle), nur für Admins einstellbar
+  birthdayMutedTeamIds String[] @default([])
 
   conversationsLed Conversation[]   @relation("LedBy")
   scoutingReports  ScoutingReport[]

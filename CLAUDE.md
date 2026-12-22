@@ -237,6 +237,10 @@ npm run dev                 # http://localhost:3000
 - Jugend erkennt der Assistent an Kategorien wie `wU12`, `mU14.2`. Erwachsenen-Teams nur, wenn angehakt.
 - Scouting: Umschalter Liste/Pipeline (`ScoutingViews` in `ScoutingBoard.tsx`, gemerkt in localStorage `hub.scoutingView`). Karten per Ziehen oder ‹ › verschieben, PATCH `/api/scouting/[id]` mit `status` (Audit läuft mit).
 
+## Geburtstagserinnerung (Dez. 2026)
+- `lib/birthdays.ts` ist die Quelle für Push (`/api/cron/daily`), Banner und Liste: aktive Spielerinnen plus eigenes Trainerteam (`inClub`, mit Geburtsdatum, keine Kandidaten). Trainer-Geburtstage folgen der Vertraulichkeit des Trainer-Bereichs.
+- Admins wählen unter „Mein Konto“ ihre Mannschaften (`BirthdayTeams`, `/api/account/birthdays`). Gespeichert sind die **abgewählten** in `User.birthdayMutedTeamIds`, neue Mannschaften sind also automatisch an; der Saisonwechsel übernimmt die Abwahl.
+
 ## Trainer-Bereich (Dez. 2026)
 - `Team.kind` = `PLAYERS` (Standard) oder `STAFF`. `STAFF` ist der Trainer-Bereich: Trainerteam und Kandidaten, ohne Kader (anlegen unter `/teams`, nur Admin). Die Art ist nach dem Anlegen fest. Listen, in denen Spielerinnen zugeordnet werden, filtern auf `kind === 'PLAYERS'`.
 - Kandidaten sind normale `ScoutingTarget`s mit `position = UNKNOWN` und eigenen Feldern (`coachRole`, `license`, `targetTeam`, `availableFrom`, `contact`, `experience`, `conditions`). Berichte nutzen `COACH_CATEGORIES` (`c…`-Spalten) und `COACH_OCCASIONS` statt des Spielerinnen-Rasters. Die Scouting-Komponenten schalten über die Prop `staff` um.
