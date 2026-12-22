@@ -18,6 +18,7 @@ const TargetPatchSchema = z.object({
   strengths: z.array(z.string()).optional(),
   weaknesses: z.array(z.string()).optional(),
   notes: z.string().nullable().optional(),
+  inClub: z.boolean().optional(),
   coachRole: z.enum(COACH_ROLE_VALUES).nullable().optional(),
   license: z.string().trim().nullable().optional(),
   targetTeam: z.string().trim().nullable().optional(),
@@ -63,6 +64,9 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     })
     if (!current || !(await canAccessScoutingTarget(current.id))) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    }
+    if (data.inClub && current.team?.kind !== 'STAFF') {
+      return NextResponse.json({ error: 'Nur für den Trainer-Bereich.' }, { status: 400 })
     }
     if (data.teamId !== undefined && data.teamId !== current.teamId) {
       const denied = await denyStaffAwareTeam(data.teamId)

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { canAccessTeam, getSession, isAdmin } from '@/lib/session'
 import { scoutingAccessWhere } from '@/lib/team'
+import { getPerms } from '@/lib/permissions'
 
 // Zugriffsprüfungen für API-Routen: Nutzer mit eingeschränkten Mannschaften
 // dürfen nur Daten ihrer Mannschaften lesen/ändern. Rückgabe: null = erlaubt,
@@ -34,6 +35,18 @@ export async function denyStaffAwareTeam(teamId: string): Promise<NextResponse |
 export async function canAccessScoutingTarget(id: string): Promise<boolean> {
   const n = await prisma.scoutingTarget.count({ where: { AND: [{ id }, scoutingAccessWhere()] } })
   return n > 0
+}
+
+// Schreibzugriff auf Gespräche/Vereinbarungen im Trainer-Bereich: Eintrag muss
+// sichtbar sein, zu einer Trainer-Mannschaft gehören und das Bearbeiten-Recht haben.
+export async function denyCoachEdit(targetId: string): Promise<NextResponse | null> {
+  const n = await prisma.scoutingTarget.count({
+    where: { AND: [{ id: targetId, team: { kind: 'STAFF' } }, scoutingAccessWhere()] },
+  })
+  if (n === 0) return notFound()
+  return (await getPerms()).SCOUTING.edit
+    ? null
+    : NextResponse.json({ error: 'Keine Berechtigung zum Bearbeiten.' }, { status: 403 })
 }
 
 export async function denyPlayer(playerId: string): Promise<NextResponse | null> {

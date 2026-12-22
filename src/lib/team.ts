@@ -67,6 +67,12 @@ export function scoutingTeamWhere(): Prisma.ScoutingTargetWhereInput {
   return { AND: [scopedTeamWhere(), scoutingAccessWhere()] }
 }
 
+// where-Fragment für den Trainer-Bereich (Trainerteam + Kandidaten), optional
+// auf eine Trainer-Mannschaft eingeschränkt.
+export function staffWhere(teamId?: string | null): Prisma.ScoutingTargetWhereInput {
+  return { AND: [scoutingAccessWhere(), { team: { kind: 'STAFF' } }, teamId ? { teamId } : {}] }
+}
+
 // Alles, was die Session im Scouting sehen darf (ohne Team-Auswahl).
 // Trainerkandidaten: nur Admins und Nutzer mit ausdrücklich zugewiesener Mannschaft.
 export function scoutingAccessWhere(): Prisma.ScoutingTargetWhereInput {

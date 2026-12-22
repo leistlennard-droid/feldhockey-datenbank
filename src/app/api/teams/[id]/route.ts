@@ -59,7 +59,7 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
     })
     if (candidates > 0) {
       return NextResponse.json(
-        { error: `Hier sind noch ${candidates} Trainerkandidaten gespeichert. Bitte archivieren oder die Kandidaten vorher löschen.` },
+        { error: `Hier sind noch ${candidates} Trainer oder Kandidaten gespeichert. Bitte archivieren oder die Einträge vorher löschen.` },
         { status: 400 },
       )
     }

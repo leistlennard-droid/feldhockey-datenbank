@@ -1,6 +1,7 @@
 import { cache } from 'react'
 import { prisma } from '@/lib/prisma'
-import { getSession, type Session, type Role } from '@/lib/session'
+import { getSession, isAdmin, type Session, type Role } from '@/lib/session'
+import { getTeams } from '@/lib/team'
 
 // Bereiche, deren Zugriff je Rolle konfigurierbar ist
 export const AREAS = [
@@ -99,7 +100,7 @@ export const AREA_HREFS: Record<AreaKey, string[]> = {
   KADER: ['/', '/development', '/compare', '/injuries', '/availability'],
   MEDICAL: [],
   CONVERSATIONS: ['/conversations'],
-  SCOUTING: ['/scouting'],
+  SCOUTING: ['/scouting', '/trainer'],
   TRAINING: ['/training', '/training/uebungen', '/athletic'],
   WECHSELPLAN: ['/wechselplan'],
 }
@@ -110,6 +111,12 @@ export async function hiddenNavHrefs(): Promise<string[]> {
   const hidden: string[] = []
   for (const area of AREA_KEYS) {
     if (!perms[area].view) hidden.push(...AREA_HREFS[area])
+  }
+  // Trainer-Bereich: nur wer ihn auch sehen darf (Admins immer, um ihn einzurichten)
+  const s = getSession()
+  if (!isAdmin(s) && !hidden.includes('/trainer')) {
+    const teams = await getTeams()
+    if (!teams.some((t) => t.kind === 'STAFF' && !t.archived)) hidden.push('/trainer')
   }
   return hidden
 }

@@ -34,6 +34,7 @@
   --c-area-spieltag: 91 91 166;
   --c-area-leistung: 132 87 122;
   --c-area-scouting: 138 106 62;
+  --c-area-trainer: 58 118 118;
   --c-area-verwaltung: 138 132 123;
   --shadow-card: 0 1px 2px rgba(29,27,24,0.04), 0 2px 8px -2px rgba(29,27,24,0.06);
   --shadow-pop: 0 16px 40px -10px rgba(29,27,24,0.22);
@@ -73,6 +74,7 @@
   --c-area-spieltag: 148 148 218;
   --c-area-leistung: 192 138 181;
   --c-area-scouting: 194 156 102;
+  --c-area-trainer: 122 180 178;
   --c-area-verwaltung: 163 157 147;
   --shadow-card: 0 1px 2px rgba(0,0,0,0.3);
   --shadow-pop: 0 16px 40px -10px rgba(0,0,0,0.7);
@@ -111,6 +113,7 @@
     --c-area-spieltag: 148 148 218;
     --c-area-leistung: 192 138 181;
     --c-area-scouting: 194 156 102;
+  --c-area-trainer: 122 180 178;
     --c-area-verwaltung: 163 157 147;
     --shadow-card: 0 1px 2px rgba(0,0,0,0.3);
     --shadow-pop: 0 16px 40px -10px rgba(0,0,0,0.7);
@@ -309,6 +312,7 @@ body {
     --c-area-spieltag: 91 91 166;
     --c-area-leistung: 132 87 122;
     --c-area-scouting: 138 106 62;
+  --c-area-trainer: 58 118 118;
     --c-area-verwaltung: 138 132 123;
     --shadow-card: 0 1px 2px rgba(29,27,24,0.04), 0 2px 8px -2px rgba(29,27,24,0.06);
     --shadow-pop: 0 16px 40px -10px rgba(29,27,24,0.22);

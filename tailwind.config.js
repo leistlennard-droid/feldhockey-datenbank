@@ -15,7 +15,7 @@ module.exports = {
         // Bereichsfarben: nur für Orientierung (Symbol, Streifen, aktive Navigation), nie für Status
         area: {
           heute: 'rgb(var(--c-area-heute) / <alpha-value>)', kader: 'rgb(var(--c-area-kader) / <alpha-value>)', training: 'rgb(var(--c-area-training) / <alpha-value>)', spieltag: 'rgb(var(--c-area-spieltag) / <alpha-value>)',
-          leistung: 'rgb(var(--c-area-leistung) / <alpha-value>)', scouting: 'rgb(var(--c-area-scouting) / <alpha-value>)', verwaltung: 'rgb(var(--c-area-verwaltung) / <alpha-value>)',
+          leistung: 'rgb(var(--c-area-leistung) / <alpha-value>)', scouting: 'rgb(var(--c-area-scouting) / <alpha-value>)', trainer: 'rgb(var(--c-area-trainer) / <alpha-value>)', verwaltung: 'rgb(var(--c-area-verwaltung) / <alpha-value>)',
         },
       },
       borderRadius: {

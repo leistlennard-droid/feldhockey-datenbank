@@ -215,7 +215,7 @@ export function TeamManager({ teams, canDelete = true, canStaff = false }: { tea
           <form onSubmit={create} className="space-y-2 border border-border-tertiary rounded-md p-3 bg-bg-secondary mb-4">
             {canStaff && (
               <div className="inline-flex rounded-lg border border-border-tertiary bg-bg-primary p-0.5 text-sm" role="group" aria-label="Art der Mannschaft">
-                {([['PLAYERS', 'Spielerinnen'], ['STAFF', 'Trainer-Scouting']] as const).map(([v, l]) => (
+                {([['PLAYERS', 'Spielerinnen'], ['STAFF', 'Trainer-Bereich']] as const).map(([v, l]) => (
                   <button
                     key={v}
                     type="button"
@@ -251,7 +251,7 @@ export function TeamManager({ teams, canDelete = true, canStaff = false }: { tea
             </div>
             <p className="text-[11px] text-ink-tertiary">
               {kind === 'STAFF'
-                ? 'Hier sammelst du Trainerkandidaten mit eigenem Bericht. Sichtbar nur für Admins und Personen, denen du diese Mannschaft in der Benutzerverwaltung zuweist.'
+                ? 'Hier verwaltest du Trainerteam und Kandidaten mit Gesprächen, Vereinbarungen und Berichten. Sichtbar nur für Admins und Personen, denen du diese Mannschaft in der Benutzerverwaltung zuweist.'
                 : 'Die Saison kannst du leer lassen und später ergänzen. Unterteams am besten als eigene Kategorie anlegen (z.B. „wU12.1“, „wU12.2“), Feld und Halle getrennt.'}
             </p>
             <div className="flex gap-2 justify-end">
@@ -304,7 +304,7 @@ export function TeamManager({ teams, canDelete = true, canStaff = false }: { tea
                       <div className="font-medium flex items-center gap-2">
                         <TeamDot color={t.color} />
                         {t.category}
-                        {t.kind === 'STAFF' && <span className="pill pill-info ml-2">Trainer-Scouting</span>}
+                        {t.kind === 'STAFF' && <span className="pill pill-info ml-2">Trainer-Bereich</span>}
                       {t.archived && <span className="pill ml-2">archiviert</span>}
                       </div>
                       <div className="text-xs text-ink-secondary">
@@ -381,7 +381,7 @@ export function TeamManager({ teams, canDelete = true, canStaff = false }: { tea
                     <td className="font-medium">
                       <TeamDot color={t.color} className="mr-2 align-middle" />
                       {t.category}
-                      {t.kind === 'STAFF' && <span className="pill pill-info ml-2">Trainer-Scouting</span>}
+                      {t.kind === 'STAFF' && <span className="pill pill-info ml-2">Trainer-Bereich</span>}
                       {t.archived && <span className="pill ml-2">archiviert</span>}
                     </td>
                     <td>{t.name}</td>

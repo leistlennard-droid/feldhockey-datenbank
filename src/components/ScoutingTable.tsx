@@ -117,7 +117,7 @@ export function ScoutingTable({ rows, showTeam = false, staff = false }: { rows:
       value: (r) => r.name,
       render: (r) => (
         <Link
-          href={`/scouting/${r.id}`}
+          href={`/${staff ? 'trainer' : 'scouting'}/${r.id}`}
           className="font-medium hover:text-accent"
           onClick={(e) => e.stopPropagation()}
         >
@@ -217,7 +217,7 @@ export function ScoutingTable({ rows, showTeam = false, staff = false }: { rows:
         rows={filtered}
         rowKey={(r) => r.id}
         initialSort={{ key: 'board', dir: 'asc' }}
-        onRowClick={(r) => router.push(`/scouting/${r.id}`)}
+        onRowClick={(r) => router.push(`/${staff ? 'trainer' : 'scouting'}/${r.id}`)}
         emptyText={staff ? 'Keine Kandidaten für diese Filter.' : 'Keine Targets für diese Filter.'}
       />
     </div>

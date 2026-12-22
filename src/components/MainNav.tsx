@@ -37,6 +37,12 @@ const I = {
       <path d="m15 15 5.5 5.5" />
     </>
   ),
+  coach: (
+    <>
+      <circle cx="9" cy="14.5" r="5" />
+      <path d="M9 9.5h11.5v3.5H14M9 9.5V6" />
+    </>
+  ),
   performance: (
     <>
       <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
@@ -95,6 +101,7 @@ export function groups(isAdmin: boolean): Group[] {
       ],
     },
     { key: 'scouting', label: 'Scouting', icon: I.scouting, items: [{ href: '/scouting', label: 'Scouting · Big Board' }] },
+    { key: 'trainer', label: 'Trainer', icon: I.coach, items: [{ href: '/trainer', label: 'Trainer', hint: 'Trainerteam, Kandidaten, Vereinbarungen' }] },
     {
       key: 'admin',
       label: 'Verwaltung',
@@ -118,6 +125,7 @@ export const AREA_DOT: Record<string, string> = {
   spieltag: 'bg-area-spieltag',
   leistung: 'bg-area-leistung',
   scouting: 'bg-area-scouting',
+  trainer: 'bg-area-trainer',
   admin: 'bg-area-verwaltung',
 }
 const AREA_TEXT: Record<string, string> = {
@@ -127,6 +135,7 @@ const AREA_TEXT: Record<string, string> = {
   spieltag: 'text-area-spieltag',
   leistung: 'text-area-leistung',
   scouting: 'text-area-scouting',
+  trainer: 'text-area-trainer',
   admin: 'text-area-verwaltung',
 }
 
@@ -164,7 +173,7 @@ export function MainNav({ isAdmin = false, userName = null, hiddenHrefs = [] }: 
       {GROUPS.map((g) => {
         const activeHref = activeItemHref(pathname, g.items)
         const active = !!activeHref
-        const base = `whitespace-nowrap px-3 h-9 inline-flex items-center gap-1 rounded-lg transition-colors ${
+        const base = `whitespace-nowrap px-2 xl:px-3 h-9 inline-flex items-center gap-1 rounded-lg transition-colors ${
           active ? 'bg-bg-secondary text-ink-primary' : 'text-ink-secondary hover:text-ink-primary hover:bg-bg-secondary/60'
         }`
         const dot = active ? <span className={`w-1.5 h-1.5 rounded-full ${AREA_DOT[g.key]}`} aria-hidden="true" /> : null
@@ -233,11 +242,11 @@ export function MainNav({ isAdmin = false, userName = null, hiddenHrefs = [] }: 
 export function MobileNav({ isAdmin = false, userName = null, hiddenHrefs = [] }: NavProps) {
   const pathname = usePathname() ?? '/'
   const [sheet, setSheet] = useState<string | null>(null)
-  // Handy: höchstens 6 Reiter → Scouting wandert ins „Mehr“-Blatt
+  // Handy: höchstens 6 Reiter → Scouting und Trainer wandern ins „Mehr“-Blatt
   const ALL = useGroups(isAdmin, hiddenHrefs)
-  const scoutingItems = ALL.find((g) => g.key === 'scouting')?.items ?? []
-  const GROUPS = ALL.filter((g) => g.key !== 'scouting').map((g) =>
-    g.key === 'admin' ? { ...g, items: [...scoutingItems, ...g.items] } : g,
+  const extra = ALL.filter((g) => g.key === 'scouting' || g.key === 'trainer')
+  const GROUPS = ALL.filter((g) => !extra.includes(g)).map((g) =>
+    g.key === 'admin' ? { ...g, items: [...extra.flatMap((x) => x.items), ...g.items] } : g,
   )
 
   useEffect(() => setSheet(null), [pathname])

@@ -350,6 +350,21 @@ async function main() {
     },
   })
 
+  await prisma.scoutingTarget.create({
+    data: {
+      firstName: 'Alex',
+      lastName: 'Brandt',
+      position: Position.UNKNOWN,
+      currentClub: 'HC Beispiel',
+      teamId: trainer.id,
+      status: ScoutingStatus.SIGNED,
+      inClub: true,
+      coachRole: 'ASSISTANT',
+      license: 'B-Lizenz',
+      targetTeam: 'Damen 1',
+    },
+  })
+
   console.log('✅ Seed abgeschlossen.')
   console.log(`   ${playerData.length} Spielerinnen in 2 Teams angelegt`)
   console.log('   Athletik-Batterie: IFT 30-15, 10/30 m, Richtungswechsel, Rotationswurf re./li.')

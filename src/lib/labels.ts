@@ -294,6 +294,32 @@ export function coachOccasionLabel(o: string | null | undefined): string {
   return COACH_OCCASIONS.find(([v]) => v === o)?.[1] ?? o
 }
 
+// Gespräche und Vereinbarungen im Trainer-Bereich
+export const COACH_TALK_KINDS = [
+  ['INTERVIEW', 'Kennenlernen / Bewerbung'],
+  ['GOALS', 'Zielgespräch'],
+  ['FEEDBACK', 'Feedback'],
+  ['CONTRACT', 'Vertrag / Konditionen'],
+  ['CONFLICT', 'Konflikt / Klärung'],
+  ['OTHER', 'Sonstiges'],
+] as const
+export const COACH_TALK_KIND_VALUES = ['INTERVIEW', 'GOALS', 'FEEDBACK', 'CONTRACT', 'CONFLICT', 'OTHER'] as const
+
+export function coachTalkKindLabel(k: string): string {
+  return COACH_TALK_KINDS.find(([v]) => v === k)?.[1] ?? k
+}
+
+export const AGREEMENT_OWNERS = [
+  ['CLUB', 'Verein'],
+  ['COACH', 'Trainer/in'],
+  ['BOTH', 'Beide'],
+] as const
+export const AGREEMENT_OWNER_VALUES = ['CLUB', 'COACH', 'BOTH'] as const
+
+export function agreementOwnerLabel(o: string): string {
+  return AGREEMENT_OWNERS.find(([v]) => v === o)?.[1] ?? o
+}
+
 export const SCOUTING_RECOMMENDATIONS = [
   ['SIGN', 'Verpflichten'],
   ['WATCH', 'Weiter beobachten'],
@@ -510,6 +536,7 @@ export function scoutingAuditFieldLabel(field: string): string {
     teamId: 'Mannschaft',
     status: 'Status',
     fitScore: 'Fit-Score',
+    inClub: 'Trainerteam',
     coachRole: 'Rolle',
     license: 'Lizenz',
     targetTeam: 'Vorgesehen für',
@@ -543,6 +570,8 @@ export function scoutingAuditValueDisplay(
       return formatDate(value)
     case 'availableFrom':
       return formatDate(value)
+    case 'inClub':
+      return value === 'true' ? 'gehört dazu' : 'Kandidat/in'
     case 'coachRole':
       return coachRoleLabel(value)
     case 'tier':
