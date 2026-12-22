@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
-import { prisma } from '@/lib/prisma'
-import { playerTeamWhere } from '@/lib/team'
+import { sessionBirthdayPeople } from '@/lib/birthdays'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -18,12 +17,9 @@ export async function GET() {
   const tMonth = get('month')
   const tYear = get('year')
 
-  const players = await prisma.player.findMany({
-    where: { leftAt: null, ...playerTeamWhere() },
-    select: { firstName: true, lastName: true, birthDate: true },
-  })
+  const people = await sessionBirthdayPeople()
 
-  const names = players
+  const names = people
     .filter((p) => {
       const d = new Date(p.birthDate)
       return d.getUTCDate() === tDay && d.getUTCMonth() + 1 === tMonth

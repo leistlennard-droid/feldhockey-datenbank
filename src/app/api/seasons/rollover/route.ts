@@ -112,6 +112,17 @@ export async function POST(req: Request) {
               if (u.allowedTeamIds.includes(team.id)) continue
               await tx.user.update({ where: { id: u.id }, data: { allowedTeamIds: [...u.allowedTeamIds, team.id] } })
             }
+            // Geburtstagserinnerung: waren alle alten Mannschaften abgewählt, bleibt es auch die neue
+            if (!existing) {
+              const muted = await tx.user.findMany({
+                where: { birthdayMutedTeamIds: { hasEvery: t.accessFromTeamIds } },
+                select: { id: true },
+              })
+              await tx.user.updateMany({
+                where: { id: { in: muted.map((u) => u.id) } },
+                data: { birthdayMutedTeamIds: { push: team.id } },
+              })
+            }
           }
         }
 
