@@ -743,7 +743,7 @@ model ScoutingTarget {
   inClub        Boolean   @default(false) // true = gehört zum eigenen Trainerteam, false = Kandidat/in
   coachRole     String?   // Schlüssel aus COACH_ROLES (lib/labels.ts)
   license       String?   // z.B. "A-Lizenz"
-  targetTeam    String?   // vorgesehen für, z.B. "Damen 1"
+  targetTeam    String?   // Mannschaften, Kommaliste, z.B. "Damen 1, wU16" (splitSquads)
   availableFrom DateTime?
   contact       String?   // Telefon / E-Mail
   experience    String?   // bisherige Stationen

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { SquadPicker } from '@/components/SquadPicker'
 import { COACH_ROLES, POSITIONS, SCOUTING_TIERS, SCOUTING_PRIORITIES } from '@/lib/labels'
 
 const STATUS = [
@@ -60,7 +61,7 @@ export function ScoutingTargetForm({
   staff?: boolean // Trainerkandidat statt Spielerin
   inClub?: boolean // gehört schon zum eigenen Trainerteam (ohne Pipeline-Felder)
   clubName?: string
-  squads?: string[] // Vorschläge für „Vorgesehen für“
+  squads?: string[] // Mannschaften zur Auswahl
 }) {
   const router = useRouter()
   const isEdit = !!initial
@@ -216,11 +217,6 @@ export function ScoutingTargetForm({
               <input className="input" list="coach-licenses" value={f.license} onChange={(e) => set('license', e.target.value)} />
               <datalist id="coach-licenses">{LICENSES.map((l) => <option key={l} value={l} />)}</datalist>
             </div>
-            <div>
-              <label className="label">{inClub ? 'Trainiert' : 'Vorgesehen für'}</label>
-              <input className="input" list="coach-squads" placeholder="z.B. Damen 1" value={f.targetTeam} onChange={(e) => set('targetTeam', e.target.value)} />
-              <datalist id="coach-squads">{squads.map((l) => <option key={l} value={l} />)}</datalist>
-            </div>
             <div className={inClub ? 'hidden' : ''}>
               <label className="label">Verfügbar ab</label>
               <input type="date" className="input" value={f.availableFrom} onChange={(e) => set('availableFrom', e.target.value)} />
@@ -261,6 +257,12 @@ export function ScoutingTargetForm({
       </div>
       {staff && (
         <>
+          <SquadPicker
+            label={inClub ? 'Trainiert' : 'Vorgesehen für'}
+            squads={squads}
+            value={f.targetTeam}
+            onChange={(v) => set('targetTeam', v)}
+          />
           <div>
             <label className="label">Bisherige Stationen</label>
             <textarea className="textarea" rows={2} placeholder="Verein, Mannschaft, Zeitraum, Erfolge" value={f.experience} onChange={(e) => set('experience', e.target.value)} />
