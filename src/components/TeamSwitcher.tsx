@@ -28,7 +28,7 @@ export function TeamSwitcher({ teams, current }: { teams: Team[]; current: strin
         Team
       </span>
       <select
-        className="select h-9 pl-14 text-[13px] font-medium bg-bg-secondary/60"
+        className={`select h-9 pl-14 ${color ? "pr-14" : ""} text-[13px] font-medium bg-bg-secondary/60 truncate`}
         value={current}
         onChange={(e) => onChange(e.target.value)}
       >

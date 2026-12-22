@@ -56,17 +56,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <div className="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-accent to-[#9C4A31] text-white flex items-center justify-center font-semibold shadow-sm">
                 H
               </div>
-              <div className="min-w-0 hidden sm:block lg:hidden xl:block">
+              <div className="min-w-0 hidden sm:block lg:hidden">
                 <div className="text-sm font-semibold leading-tight truncate">Hockey Hub</div>
                 <div className="text-[11px] text-ink-tertiary truncate max-w-[220px]">{subtitle}</div>
               </div>
             </Link>
             {session && (
               <>
-                <div className="min-w-0 flex-1 lg:flex-none lg:w-48 xl:w-64">
+                <div className="min-w-0 flex-1 lg:max-w-64">
                   <TeamSwitcher teams={teams} current={selectedId ?? 'ALL'} />
                 </div>
-                <div className="hidden lg:flex flex-1 justify-end min-w-0">
+                <div className="hidden lg:flex shrink-0 ml-auto">
                   <MainNav isAdmin={isAdmin(session)} userName={session?.name ?? null} hiddenHrefs={hiddenHrefs} />
                 </div>
                 <div className="shrink-0">
