@@ -31,13 +31,14 @@ export type ScoutingInitial = {
   strengths: string // Komma-getrennt
   weaknesses: string
   notes: string
-  coachRole: string
-  license: string
-  targetTeam: string
-  availableFrom: string // yyyy-mm-dd | ''
-  contact: string
-  experience: string
-  conditions: string
+  // nur Trainer-Bereich
+  coachRole?: string
+  license?: string
+  targetTeam?: string
+  availableFrom?: string // yyyy-mm-dd | ''
+  contact?: string
+  experience?: string
+  conditions?: string
 }
 
 const LICENSES = ['C-Lizenz', 'B-Lizenz', 'A-Lizenz', 'Diplom-Trainer/in']
@@ -49,12 +50,16 @@ export function ScoutingTargetForm({
   defaultTeamId,
   staff = false,
   squads = [],
+  inClub = false,
+  clubName = '',
 }: {
   initial?: ScoutingInitial
   onDone?: () => void
   teams: ScoutingTeamOption[]
   defaultTeamId?: string | null
   staff?: boolean // Trainerkandidat statt Spielerin
+  inClub?: boolean // gehört schon zum eigenen Trainerteam (ohne Pipeline-Felder)
+  clubName?: string
   squads?: string[] // Vorschläge für „Vorgesehen für“
 }) {
   const router = useRouter()
@@ -73,7 +78,7 @@ export function ScoutingTargetForm({
     lastName: initial?.lastName ?? '',
     birthDate: initial?.birthDate ?? '',
     position: initial?.position ?? 'MID',
-    currentClub: initial?.currentClub ?? '',
+    currentClub: initial?.currentClub ?? (inClub ? clubName : ''),
     status: initial?.status ?? 'OBSERVING',
     fitScore: initial?.fitScore ?? '',
     tier: initial?.tier ?? '',
@@ -118,6 +123,7 @@ export function ScoutingTargetForm({
       notes: f.notes || null,
       ...(staff
         ? {
+            ...(isEdit ? {} : { inClub }),
             coachRole: f.coachRole || null,
             license: f.license || null,
             targetTeam: f.targetTeam || null,
@@ -199,7 +205,7 @@ export function ScoutingTargetForm({
             </select>
           </div>
         )}
-        <div>
+        <div className={inClub ? 'hidden' : ''}>
           <label className="label">Aktueller Verein *</label>
           <input className="input" required placeholder={staff ? 'oder „ohne Verein“' : undefined} value={f.currentClub} onChange={(e) => set('currentClub', e.target.value)} />
         </div>
@@ -211,11 +217,11 @@ export function ScoutingTargetForm({
               <datalist id="coach-licenses">{LICENSES.map((l) => <option key={l} value={l} />)}</datalist>
             </div>
             <div>
-              <label className="label">Vorgesehen für</label>
+              <label className="label">{inClub ? 'Trainiert' : 'Vorgesehen für'}</label>
               <input className="input" list="coach-squads" placeholder="z.B. Damen 1" value={f.targetTeam} onChange={(e) => set('targetTeam', e.target.value)} />
               <datalist id="coach-squads">{squads.map((l) => <option key={l} value={l} />)}</datalist>
             </div>
-            <div>
+            <div className={inClub ? 'hidden' : ''}>
               <label className="label">Verfügbar ab</label>
               <input type="date" className="input" value={f.availableFrom} onChange={(e) => set('availableFrom', e.target.value)} />
             </div>
@@ -225,6 +231,8 @@ export function ScoutingTargetForm({
             </div>
           </>
         )}
+        {!inClub && (
+          <>
         <div>
           <label className="label">Status</label>
           <select className="select" value={f.status} onChange={(e) => set('status', e.target.value)}>
@@ -248,6 +256,8 @@ export function ScoutingTargetForm({
             {SCOUTING_PRIORITIES.map(([v, l]) => <option key={v} value={String(v)}>{l}</option>)}
           </select>
         </div>
+          </>
+        )}
       </div>
       {staff && (
         <>

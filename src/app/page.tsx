@@ -24,8 +24,8 @@ export default async function Home({
     return (
       <EmptyState
         title="Diese Mannschaft hat keinen Kader"
-        text="Hier werden nur Trainerkandidaten gesammelt. Du findest sie im Scouting."
-        action={{ href: '/scouting', label: 'Zu den Trainerkandidaten' }}
+        text="Trainerteam und Kandidaten findest du im Trainer-Bereich."
+        action={{ href: '/trainer', label: 'Zum Trainer-Bereich' }}
       />
     )
   }

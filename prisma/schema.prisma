@@ -738,6 +738,7 @@ model ScoutingTarget {
   notes       String?
 
   // Nur Trainerkandidaten (Mannschaft mit kind = STAFF); position ist dort UNKNOWN
+  inClub        Boolean   @default(false) // true = gehört zum eigenen Trainerteam, false = Kandidat/in
   coachRole     String?   // Schlüssel aus COACH_ROLES (lib/labels.ts)
   license       String?   // z.B. "A-Lizenz"
   targetTeam    String?   // vorgesehen für, z.B. "Damen 1"
@@ -753,12 +754,56 @@ model ScoutingTarget {
 
   reports ScoutingReport[]
   audits  ScoutingAudit[]
+  coachTalks      CoachTalk[]
+  coachAgreements CoachAgreement[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([teamId])
   @@map("scouting_targets")
+}
+
+// Gesprächsprotokoll mit Trainer/in oder Kandidat/in (vertraulich, siehe lib/access.ts)
+model CoachTalk {
+  id           String   @id @default(cuid())
+  targetId     String
+  date         DateTime
+  kind         String   // Schlüssel aus COACH_TALK_KINDS (lib/labels.ts)
+  participants String?
+  summary      String
+  authorName   String
+
+  target     ScoutingTarget   @relation(fields: [targetId], references: [id], onDelete: Cascade)
+  agreements CoachAgreement[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([targetId, date])
+  @@map("coach_talks")
+}
+
+// Vereinbarung mit Trainer/in, optional aus einem Gespräch entstanden
+model CoachAgreement {
+  id         String    @id @default(cuid())
+  targetId   String
+  talkId     String?
+  text       String
+  owner      String    @default("BOTH") // CLUB | COACH | BOTH (wer kümmert sich)
+  dueDate    DateTime?
+  status     String    @default("OPEN") // OPEN | DONE | DROPPED
+  closedAt   DateTime?
+  authorName String
+
+  target ScoutingTarget @relation(fields: [targetId], references: [id], onDelete: Cascade)
+  talk   CoachTalk?     @relation(fields: [talkId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([targetId, status])
+  @@map("coach_agreements")
 }
 
 // Änderungsverlauf der Scouting-Stammdaten — ein Eintrag pro geändertem Feld

@@ -10,8 +10,8 @@ export function TeamSwitcher({ teams, current }: { teams: Team[]; current: strin
 
   function onChange(v: string) {
     document.cookie = `selectedTeamId=${v}; path=/; max-age=31536000; samesite=lax`
-    // Trainer-Mannschaften haben nur Scouting-Inhalte
-    if (teams.find((t) => t.id === v)?.kind === 'STAFF') router.push('/scouting')
+    // Trainer-Mannschaften haben nur den Trainer-Bereich
+    if (teams.find((t) => t.id === v)?.kind === 'STAFF') router.push('/trainer')
     router.refresh()
   }
 
@@ -43,7 +43,7 @@ export function TeamSwitcher({ teams, current }: { teams: Team[]; current: strin
       >
         <option value="ALL">Alle Mannschaften</option>
         {players.map(option)}
-        {staff.length > 0 && <optgroup label="Trainer-Scouting">{staff.map(option)}</optgroup>}
+        {staff.length > 0 && <optgroup label="Trainer-Bereich">{staff.map(option)}</optgroup>}
       </select>
     </label>
   )

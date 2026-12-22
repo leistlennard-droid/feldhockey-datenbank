@@ -19,6 +19,7 @@ const TargetSchema = z.object({
   strengths: z.array(z.string()).default([]),
   weaknesses: z.array(z.string()).default([]),
   notes: z.string().optional().nullable(),
+  inClub: z.boolean().default(false), // nur Trainer: gehört schon zum eigenen Team
   coachRole: z.enum(COACH_ROLE_VALUES).nullable().optional(),
   license: z.string().trim().nullable().optional(),
   targetTeam: z.string().trim().nullable().optional(),
@@ -52,6 +53,7 @@ export async function POST(req: Request) {
     const created = await prisma.scoutingTarget.create({
       data: {
         ...data,
+        inClub: team.kind === 'STAFF' && data.inClub,
         birthDate: data.birthDate ? new Date(data.birthDate) : null,
         availableFrom: data.availableFrom ? new Date(data.availableFrom) : null,
       },

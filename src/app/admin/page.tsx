@@ -32,7 +32,7 @@ export default async function AdminPage() {
         Individuelle Zugänge mit Rolle und Team-Einschränkung. Rollen: <strong>Admin</strong>
         {' '}(alles + Verwaltung), <strong>Trainer</strong> (bearbeiten),
         {' '}<strong>Physio</strong> (inkl. medizinische Daten), <strong>Nur-Lesen</strong>.
-        Trainerkandidaten sehen nur Admins und Personen, denen die Trainer-Mannschaft
+        Den Trainer-Bereich (Trainerteam, Kandidaten, Gespräche) sehen nur Admins und Personen, denen die Trainer-Mannschaft
         ausdrücklich zugewiesen ist. Medizinische Details (Diagnosen, Ausfall-Notizen) sehen nur Physio/Admin.
       </p>
       <AdminUsers teams={teamOpts} />

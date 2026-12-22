@@ -104,7 +104,7 @@ function ScoutingBoard({ rows, showTeam, canEdit, staff }: { rows: ScoutingRow[]
                     onDragStart={(e) => e.dataTransfer.setData('text/plain', r.id)}
                     className={`rounded-lg bg-bg-primary border border-border-tertiary p-2.5 text-sm shadow-sm ${canEdit ? 'cursor-grab active:cursor-grabbing' : ''}`}
                   >
-                    <Link href={`/scouting/${r.id}`} className="font-medium hover:underline">{r.name}</Link>
+                    <Link href={`/${staff ? 'trainer' : 'scouting'}/${r.id}`} className="font-medium hover:underline">{r.name}</Link>
                     <div className="text-xs text-ink-secondary">
                       {staff && `${coachRoleLabel(r.coachRole)} · `}{r.currentClub}{r.age != null && ` · ${r.age} J.`}
                     </div>
