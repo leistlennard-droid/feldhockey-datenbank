@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { coachRoleLabel } from '@/lib/labels'
 import { ScoutingTable, type ScoutingRow } from '@/components/ScoutingTable'
 
 const COLUMNS = [
@@ -16,7 +17,7 @@ const COLUMNS = [
 const VIEW_KEY = 'hub.scoutingView'
 
 // Scouting als Liste (Big Board) oder als Pipeline-Board zum Verschieben
-export function ScoutingViews({ rows, showTeam, canEdit = true }: { rows: ScoutingRow[]; showTeam: boolean; canEdit?: boolean }) {
+export function ScoutingViews({ rows, showTeam, canEdit = true, staff = false }: { rows: ScoutingRow[]; showTeam: boolean; canEdit?: boolean; staff?: boolean }) {
   const [view, setView] = useState<'list' | 'board'>('list')
   useEffect(() => {
     const v = localStorage.getItem(VIEW_KEY)
@@ -42,12 +43,12 @@ export function ScoutingViews({ rows, showTeam, canEdit = true }: { rows: Scouti
           </button>
         ))}
       </div>
-      {view === 'list' ? <ScoutingTable rows={rows} showTeam={showTeam} /> : <ScoutingBoard rows={rows} showTeam={showTeam} canEdit={canEdit} />}
+      {view === 'list' ? <ScoutingTable rows={rows} showTeam={showTeam} staff={staff} /> : <ScoutingBoard rows={rows} showTeam={showTeam} canEdit={canEdit} staff={staff} />}
     </div>
   )
 }
 
-function ScoutingBoard({ rows, showTeam, canEdit }: { rows: ScoutingRow[]; showTeam: boolean; canEdit: boolean }) {
+function ScoutingBoard({ rows, showTeam, canEdit, staff }: { rows: ScoutingRow[]; showTeam: boolean; canEdit: boolean; staff: boolean }) {
   const router = useRouter()
   const [local, setLocal] = useState(rows)
   const [over, setOver] = useState<string | null>(null)
@@ -105,11 +106,11 @@ function ScoutingBoard({ rows, showTeam, canEdit }: { rows: ScoutingRow[]; showT
                   >
                     <Link href={`/scouting/${r.id}`} className="font-medium hover:underline">{r.name}</Link>
                     <div className="text-xs text-ink-secondary">
-                      {r.currentClub}{r.age != null && ` · ${r.age} J.`}
+                      {staff && `${coachRoleLabel(r.coachRole)} · `}{r.currentClub}{r.age != null && ` · ${r.age} J.`}
                     </div>
                     <div className="flex items-center justify-between mt-1.5 text-xs text-ink-tertiary">
                       <span>
-                        {r.avgRating != null ? `Ø ${r.avgRating.toFixed(1)}` : 'kein Report'}
+                        {r.avgRating != null ? `Ø ${r.avgRating.toFixed(1)}` : staff ? 'kein Bericht' : 'kein Report'}
                         {showTeam && r.team ? ` · ${r.team.split(' · ')[0]}` : ''}
                       </span>
                       <span className="flex gap-0.5">

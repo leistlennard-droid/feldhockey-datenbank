@@ -4,7 +4,10 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
+  COACH_ROLES,
+  coachRoleLabel,
   positionShort,
+  formatDate,
   scoutingStatusLabel,
   scoutingTierLabel,
   scoutingPriorityLabel,
@@ -44,6 +47,10 @@ export type ScoutingRow = {
   recommendation: string | null
   need: 'hoch' | 'mittel' | 'gering'
   boardRank: number
+  coachRole: string | null
+  license: string | null
+  targetTeam: string | null
+  availableFrom: string | null // yyyy-mm-dd
   team: string | null // Anzeigename der Mannschaft, null = nicht zugeordnet
 }
 
@@ -67,7 +74,7 @@ const needColor: Record<string, string> = {
   gering: 'pill',
 }
 
-export function ScoutingTable({ rows, showTeam = false }: { rows: ScoutingRow[]; showTeam?: boolean }) {
+export function ScoutingTable({ rows, showTeam = false, staff = false }: { rows: ScoutingRow[]; showTeam?: boolean; staff?: boolean }) {
   const router = useRouter()
   const [q, setQ] = useState('')
   const [pos, setPos] = useState('')
@@ -78,12 +85,19 @@ export function ScoutingTable({ rows, showTeam = false }: { rows: ScoutingRow[];
     const needle = q.trim().toLowerCase()
     return rows.filter((r) => {
       if (needle && !`${r.name} ${r.currentClub}`.toLowerCase().includes(needle)) return false
-      if (pos && r.position !== pos) return false
+      if (pos && (staff ? r.coachRole : r.position) !== pos) return false
       if (stat && r.status !== stat) return false
       if (tier && (r.tier ?? '') !== tier) return false
       return true
     })
-  }, [rows, q, pos, stat, tier])
+  }, [rows, q, pos, stat, tier, staff])
+
+  const staffColumns: Column<ScoutingRow>[] = [
+    { key: 'role', label: 'Rolle', value: (r) => coachRoleLabel(r.coachRole), render: (r) => <span className="whitespace-nowrap">{coachRoleLabel(r.coachRole)}</span> },
+    { key: 'license', label: 'Lizenz', value: (r) => r.license ?? '', render: (r) => r.license ?? '—' },
+    { key: 'target', label: 'Vorgesehen für', value: (r) => r.targetTeam ?? '', render: (r) => r.targetTeam ?? '—' },
+    { key: 'from', label: 'Verfügbar ab', value: (r) => r.availableFrom, render: (r) => <span className="whitespace-nowrap">{r.availableFrom ? formatDate(r.availableFrom) : '—'}</span> },
+  ]
 
   const columns: Column<ScoutingRow>[] = [
     {
@@ -127,7 +141,7 @@ export function ScoutingTable({ rows, showTeam = false }: { rows: ScoutingRow[];
         ]
       : []),
     { key: 'club', label: 'Verein', value: (r) => r.currentClub, render: (r) => r.currentClub },
-    {
+    ...(staff ? staffColumns : [{
       key: 'pos',
       label: 'Pos.',
       value: (r) => r.position,
@@ -139,7 +153,7 @@ export function ScoutingTable({ rows, showTeam = false }: { rows: ScoutingRow[];
           </span>
         </span>
       ),
-    },
+    } as Column<ScoutingRow>]),
     { key: 'age', label: 'Alter', align: 'right', value: (r) => r.age, render: (r) => r.age ?? '—' },
     {
       key: 'avg',
@@ -182,7 +196,14 @@ export function ScoutingTable({ rows, showTeam = false }: { rows: ScoutingRow[];
           {TIER_OPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         <select className="select max-w-[150px]" value={pos} onChange={(e) => setPos(e.target.value)}>
-          {POSITION_OPTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          {staff ? (
+            <>
+              <option value="">Alle Rollen</option>
+              {COACH_ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </>
+          ) : (
+            POSITION_OPTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)
+          )}
         </select>
         <select className="select max-w-[150px]" value={stat} onChange={(e) => setStat(e.target.value)}>
           {STATUS_OPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -197,7 +218,7 @@ export function ScoutingTable({ rows, showTeam = false }: { rows: ScoutingRow[];
         rowKey={(r) => r.id}
         initialSort={{ key: 'board', dir: 'asc' }}
         onRowClick={(r) => router.push(`/scouting/${r.id}`)}
-        emptyText="Keine Targets für diese Filter."
+        emptyText={staff ? 'Keine Kandidaten für diese Filter.' : 'Keine Targets für diese Filter.'}
       />
     </div>
   )

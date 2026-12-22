@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
-import { canAccessTeam, getSession } from '@/lib/session'
+import { canAccessScoutingTarget } from '@/lib/access'
+import { COACH_OCCASION_VALUES } from '@/lib/labels'
 import { apiErrorMessage } from '@/lib/apiError'
 
 const score = z.number().int().min(1).max(10).nullable().optional()
@@ -14,6 +15,14 @@ const ReportSchema = z.object({
   sAthletic: score,
   sMentality: score,
   sGame: score,
+  cTraining: score,
+  cTactics: score,
+  cCoaching: score,
+  cLeadership: score,
+  cCommunication: score,
+  cDevelopment: score,
+  cFit: score,
+  occasion: z.enum(COACH_OCCASION_VALUES).nullable().optional(),
   recommendation: z.enum(['SIGN', 'WATCH', 'REJECT']).nullable().optional(),
   rating: z.number().min(1).max(10).optional(), // Fallback, falls keine Kategorien
   notes: z.string().default(''),
@@ -28,17 +37,31 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
     const target = await prisma.scoutingTarget.findUnique({
       where: { id: params.id },
-      select: { id: true, teamId: true },
+      select: { id: true, team: { select: { kind: true } } },
     })
-    const s = getSession()
-    if (target && (target.teamId != null ? !canAccessTeam(s, target.teamId) : s?.teams !== '*')) {
+    if (!target || !(await canAccessScoutingTarget(target.id)))
       return NextResponse.json({ error: 'Target nicht gefunden.' }, { status: 404 })
-    }
-    if (!target) return NextResponse.json({ error: 'Target nicht gefunden.' }, { status: 404 })
 
-    const cats = [d.sTechnique, d.sTactics, d.sAthletic, d.sMentality, d.sGame].filter(
-      (v): v is number => typeof v === 'number',
-    )
+    // Trainerkandidaten haben ein eigenes Bewertungsraster
+    const staff = target.team?.kind === 'STAFF'
+    const scores = staff
+      ? {
+          cTraining: d.cTraining ?? null,
+          cTactics: d.cTactics ?? null,
+          cCoaching: d.cCoaching ?? null,
+          cLeadership: d.cLeadership ?? null,
+          cCommunication: d.cCommunication ?? null,
+          cDevelopment: d.cDevelopment ?? null,
+          cFit: d.cFit ?? null,
+        }
+      : {
+          sTechnique: d.sTechnique ?? null,
+          sTactics: d.sTactics ?? null,
+          sAthletic: d.sAthletic ?? null,
+          sMentality: d.sMentality ?? null,
+          sGame: d.sGame ?? null,
+        }
+    const cats = Object.values(scores).filter((v): v is number => v !== null)
     const rating =
       cats.length > 0
         ? Math.round((cats.reduce((s, v) => s + v, 0) / cats.length) * 10) / 10
@@ -56,11 +79,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         date: new Date(d.date),
         context: d.context,
         rating,
-        sTechnique: d.sTechnique ?? null,
-        sTactics: d.sTactics ?? null,
-        sAthletic: d.sAthletic ?? null,
-        sMentality: d.sMentality ?? null,
-        sGame: d.sGame ?? null,
+        ...scores,
+        occasion: staff ? d.occasion ?? null : null,
         recommendation: d.recommendation ?? null,
         notes: d.notes,
         strengths: d.strengths ?? null,

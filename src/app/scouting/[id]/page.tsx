@@ -12,10 +12,13 @@ import {
   scoutingPriorityLabel,
   scoutingRecommendationLabel,
   SCOUTING_CATEGORIES,
+  COACH_CATEGORIES,
+  coachOccasionLabel,
+  coachRoleLabel,
   teamLabel,
 } from '@/lib/labels'
 import { getTeams } from '@/lib/team'
-import { canAccessTeam, getSession } from '@/lib/session'
+import { canAccessScoutingTarget } from '@/lib/access'
 import { ScoutingTargetForm, type ScoutingInitial } from '@/components/ScoutingTargetForm'
 import { NewScoutingReport } from '@/components/NewScoutingReport'
 import { NotesThread } from '@/components/NotesThread'
@@ -35,23 +38,26 @@ export default async function ScoutingDetailPage({ params }: { params: { id: str
   const t = await prisma.scoutingTarget.findUnique({
     where: { id: params.id },
     include: {
-      reports: { orderBy: { date: 'desc' }, include: { scout: true } },
+      reports: { orderBy: { date: 'desc' }, include: { scout: { select: { name: true } } } },
       audits: { orderBy: { changedAt: 'desc' }, take: 50 },
       team: true,
     },
   })
   if (!t) notFound()
   // Eintrag einer fremden Mannschaft → wie nicht vorhanden behandeln
-  const sess = getSession()
-  if (t.teamId ? !canAccessTeam(sess, t.teamId) : sess?.teams !== '*') notFound()
+  if (!(await canAccessScoutingTarget(t.id))) notFound()
+  const staff = t.team?.kind === 'STAFF'
 
   const perms = await getPerms()
   if (!perms.SCOUTING.view) return <NoAccess area="Scouting" />
   const editable = perms.SCOUTING.edit
   const allTeams = await getTeams()
   const teamOptions = allTeams
-    .filter((x) => !x.archived || x.id === t.teamId)
+    .filter((x) => (x.kind === 'STAFF') === staff && (!x.archived || x.id === t.teamId))
     .map((x) => ({ id: x.id, label: teamLabel(x, { withName: true }) }))
+  const squads = Array.from(
+    new Set(allTeams.filter((x) => x.kind === 'PLAYERS' && !x.archived).map((x) => x.category)),
+  )
   const teamNames = Object.fromEntries(allTeams.map((x) => [x.id, teamLabel(x, { withName: true })]))
 
   const initial: ScoutingInitial = {
@@ -69,11 +75,18 @@ export default async function ScoutingDetailPage({ params }: { params: { id: str
     strengths: t.strengths.join(', '),
     weaknesses: t.weaknesses.join(', '),
     notes: t.notes ?? '',
+    coachRole: t.coachRole ?? '',
+    license: t.license ?? '',
+    targetTeam: t.targetTeam ?? '',
+    availableFrom: isoDay(t.availableFrom),
+    contact: t.contact ?? '',
+    experience: t.experience ?? '',
+    conditions: t.conditions ?? '',
   }
 
   return (
     <div>
-      <Link href="/scouting" className="text-xs text-ink-secondary hover:underline mb-3 inline-block">
+      <Link href={staff ? '/scouting?art=trainer' : '/scouting'} className="text-xs text-ink-secondary hover:underline mb-3 inline-block">
         ← zurück zum Scouting
       </Link>
 
@@ -85,14 +98,18 @@ export default async function ScoutingDetailPage({ params }: { params: { id: str
           <div className="flex-1">
             <h1 className="page-title">{t.firstName} {t.lastName}</h1>
             <div className="text-sm text-ink-secondary">
-              {t.team ? (
+              {staff ? (
+                t.targetTeam && <span className="pill pill-info mr-1.5">für {t.targetTeam}</span>
+              ) : t.team ? (
                 <span className="pill pill-info mr-1.5">für {teamLabel(t.team)}</span>
               ) : (
                 <span className="pill pill-warn mr-1.5">keiner Mannschaft zugeordnet</span>
               )}
-              {positionShort(t.position)} · {t.currentClub}
+              {staff ? coachRoleLabel(t.coachRole) : positionShort(t.position)} · {t.currentClub}
+              {staff && t.license && ` · ${t.license}`}
               {t.birthDate && ` · ${calculateAge(t.birthDate)} J.`} · Status:{' '}
               {scoutingStatusLabel(t.status)}
+              {staff && t.availableFrom && ` · verfügbar ab ${formatDate(t.availableFrom)}`}
             </div>
             <div className="flex gap-1 mt-2 max-w-md">
               {PIPELINE_ORDER.map((s, i) => {
@@ -115,9 +132,9 @@ export default async function ScoutingDetailPage({ params }: { params: { id: str
               <div className="mt-3">
                 <DeleteEntryButton
                   url={`/api/scouting/${t.id}`}
-                  redirectTo="/scouting"
+                  redirectTo={staff ? '/scouting?art=trainer' : '/scouting'}
                   confirmText={`${t.firstName} ${t.lastName} endgültig aus dem Scouting löschen?\n\nAlle Reports und der Änderungsverlauf werden mitgelöscht. Das kann NICHT rückgängig gemacht werden.`}
-                  label="Spielerin löschen"
+                  label={staff ? 'Eintrag löschen' : 'Spielerin löschen'}
                 />
               </div>
             )}
@@ -131,22 +148,22 @@ export default async function ScoutingDetailPage({ params }: { params: { id: str
           <p className="text-xs text-ink-secondary mb-2">
             Jede Änderung wird unten im Änderungsverlauf protokolliert.
           </p>
-          <ScoutingTargetForm initial={initial} teams={teamOptions} />
+          <ScoutingTargetForm initial={initial} teams={teamOptions} staff={staff} squads={squads} />
         </div>
 
         <div className="card">
-          <div className="flex items-center justify-between mb-1">
-            <h3 className="section-title mb-0">Reports</h3>
-            <NewScoutingReport targetId={t.id} />
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+            <h3 className="section-title mb-0">{staff ? 'Berichte' : 'Reports'}</h3>
+            <NewScoutingReport targetId={t.id} staff={staff} />
           </div>
           {t.reports.map((r) => {
-            const cats = SCOUTING_CATEGORIES
+            const cats = (staff ? COACH_CATEGORIES : SCOUTING_CATEGORIES)
               .map(([k, l]) => [l, (r as Record<string, unknown>)[k]] as const)
               .filter(([, v]) => typeof v === 'number')
             return (
               <div key={r.id} className="py-2 border-b border-border-tertiary last:border-0">
                 <div className="flex justify-between text-xs text-ink-secondary">
-                  <span>{formatDate(r.date)} · {r.context}{r.scout && ` · ${r.scout.name}`}</span>
+                  <span>{formatDate(r.date)}{r.occasion && ` · ${coachOccasionLabel(r.occasion)}`} · {r.context}{r.scout && ` · ${r.scout.name}`}</span>
                   <span className="pill pill-success">{r.rating.toFixed(1)}/10</span>
                 </div>
                 {cats.length > 0 && (
@@ -161,11 +178,17 @@ export default async function ScoutingDetailPage({ params }: { params: { id: str
                     Empfehlung: <strong>{scoutingRecommendationLabel(r.recommendation)}</strong>
                   </div>
                 )}
+                {r.strengths && <div className="text-xs mt-1"><span className="text-ink-secondary">Stärken:</span> {r.strengths}</div>}
+                {r.weaknesses && (
+                  <div className="text-xs mt-1">
+                    <span className="text-ink-secondary">{staff ? 'Risiken / offene Fragen' : 'Entwicklungsfelder'}:</span> {r.weaknesses}
+                  </div>
+                )}
                 {r.notes && <div className="text-sm mt-1">{r.notes}</div>}
               </div>
             )
           })}
-          {t.reports.length === 0 && <p className="text-sm text-ink-secondary mt-2">Noch keine Reports.</p>}
+          {t.reports.length === 0 && <p className="text-sm text-ink-secondary mt-2">{staff ? 'Noch keine Berichte.' : 'Noch keine Reports.'}</p>}
         </div>
       </div>
 

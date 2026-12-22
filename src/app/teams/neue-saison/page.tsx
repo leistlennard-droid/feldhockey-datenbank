@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic'
 export default async function NewSeasonPage() {
   if (!isAdmin(getSession())) return <NoAccess area="Saisonwechsel" />
   const teams = await prisma.team.findMany({
-    where: { archived: false },
+    where: { archived: false, kind: 'PLAYERS' },
     orderBy: [{ category: 'asc' }, { name: 'asc' }],
     include: {
       players: {

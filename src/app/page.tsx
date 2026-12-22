@@ -6,6 +6,7 @@ import { KaderTable, type KaderRow } from '@/components/KaderTable'
 import { UpcomingBirthdays } from '@/components/UpcomingBirthdays'
 import { getPerms } from '@/lib/permissions'
 import { loadCornerJobs, toRoleViews } from '@/lib/corner'
+import { EmptyState } from '@/components/EmptyState'
 import { NoAccess } from '@/components/NoAccess'
 import { getSession, canMedical } from '@/lib/session'
 
@@ -18,6 +19,16 @@ export default async function Home({
 }) {
   const perms = await getPerms()
   if (!perms.KADER.view) return <NoAccess area="Kader" />
+  const allTeams = await getTeams()
+  if (allTeams.find((t) => t.id === getSelectedTeamId())?.kind === 'STAFF') {
+    return (
+      <EmptyState
+        title="Diese Mannschaft hat keinen Kader"
+        text="Hier werden nur Trainerkandidaten gesammelt. Du findest sie im Scouting."
+        action={{ href: '/scouting', label: 'Zu den Trainerkandidaten' }}
+      />
+    )
+  }
   const filterSub = typeof searchParams.sub === 'string' ? searchParams.sub : ''
   const filterTg = typeof searchParams.tg === 'string' ? searchParams.tg : ''
   const players = await prisma.player.findMany({
@@ -177,8 +188,8 @@ export default async function Home({
           editable={perms.KADER.edit}
           cornerJobs={await loadCornerJobs()}
           medical={canMedical(getSession())}
-          teams={(await getTeams())
-            .filter((t) => !t.archived)
+          teams={allTeams
+            .filter((t) => !t.archived && t.kind === 'PLAYERS')
             .map((t) => ({ id: t.id, label: teamLabel(t, { withName: true }) }))}
         />
       </div>

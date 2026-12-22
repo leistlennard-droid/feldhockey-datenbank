@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { apiErrorMessage } from '@/lib/apiError'
+import { getTeams } from '@/lib/team'
+import { getSession, isAdmin } from '@/lib/session'
 
 // Saison ist optional: leer/fehlend → null (Mannschaft ohne Saison).
 const optionalSeason = z
@@ -15,21 +17,21 @@ const TeamSchema = z.object({
   season: optionalSeason,
   category: z.string().trim().min(1),
   seasonType: z.enum(['FELD', 'HALLE']).nullish().transform((v) => v ?? null),
+  kind: z.enum(['PLAYERS', 'STAFF']).default('PLAYERS'), // STAFF = Trainer-Scouting
   color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).nullable().optional(),
 })
 
 export async function GET() {
-  const teams = await prisma.team.findMany({
-    orderBy: [{ category: 'asc' }, { seasonType: 'asc' }, { name: 'asc' }],
-    include: { _count: { select: { players: true } } },
-  })
-  return NextResponse.json(teams)
+  return NextResponse.json(await getTeams())
 }
 
 export async function POST(req: Request) {
   try {
     const body = await req.json()
     const data = TeamSchema.parse(body)
+    if (data.kind === 'STAFF' && !isAdmin(getSession())) {
+      return NextResponse.json({ error: 'Trainer-Scouting können nur Admins anlegen.' }, { status: 403 })
+    }
     // Der Unique-Index greift bei leeren Feldern nicht (NULL ≠ NULL) → selbst prüfen.
     if (data.season === null || data.seasonType === null) {
       const dup = await prisma.team.findFirst({

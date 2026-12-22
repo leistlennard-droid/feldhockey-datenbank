@@ -52,7 +52,7 @@ export default async function EditPlayerPage({ params }: { params: { id: string 
       <h1 className="page-title mb-4">
         Stammdaten bearbeiten — {player.firstName} {player.lastName}
       </h1>
-      <PlayerForm teams={teams} initial={initial} />
+      <PlayerForm teams={teams.filter((t) => t.kind === 'PLAYERS')} initial={initial} />
 
       <div className="card mt-4">
         <h3 className="section-title">Abwesenheiten (Urlaub, LK-Fahrt, Arbeit …)</h3>

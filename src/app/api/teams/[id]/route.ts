@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { apiErrorMessage } from '@/lib/apiError'
 import { getSession, isAdmin } from '@/lib/session'
-import { denyTeam } from '@/lib/access'
+import { denyStaffAwareTeam } from '@/lib/access'
 
 const TeamPatchSchema = z.object({
   name: z.string().trim().min(1).optional(),
@@ -24,7 +24,7 @@ const TeamPatchSchema = z.object({
 })
 
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
-  const denied = denyTeam(params.id)
+  const denied = await denyStaffAwareTeam(params.id)
   if (denied) return denied
   try {
     const body = await req.json()
@@ -50,6 +50,16 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
         {
           error: `Mannschaft hat noch ${count} Spielerin(nen). Bitte archivieren oder die Spielerinnen im Kader in eine andere Mannschaft verschieben.`,
         },
+        { status: 400 },
+      )
+    }
+    // Sonst würden die Kandidaten ohne Mannschaft im Spielerinnen-Scouting auftauchen
+    const candidates = await prisma.scoutingTarget.count({
+      where: { teamId: params.id, team: { kind: 'STAFF' } },
+    })
+    if (candidates > 0) {
+      return NextResponse.json(
+        { error: `Hier sind noch ${candidates} Trainerkandidaten gespeichert. Bitte archivieren oder die Kandidaten vorher löschen.` },
         { status: 400 },
       )
     }
