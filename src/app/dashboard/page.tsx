@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { prisma } from '@/lib/prisma'
-import { playerTeamWhere, viaPlayerTeamWhere, scoutingTeamWhere } from '@/lib/team'
+import { playerTeamWhere, scopedTeamWhere, viaPlayerTeamWhere, scoutingTeamWhere } from '@/lib/team'
 import {
   formatDate, topicLabel, statusLabel, daysUntil, rtpStageLabel, rtpStageClass,
   ATHLETIC_TESTS, availabilityReasonLabel, scoutingStatusLabel,
@@ -68,12 +68,12 @@ export default async function DashboardPage() {
         orderBy: { name: 'asc' },
       }),
       prisma.trainingUnit.findMany({
-        where: { date: { gte: today, lt: in7 }, ...teamWhere },
+        where: { date: { gte: today, lt: in7 }, ...scopedTeamWhere() },
         orderBy: { date: 'asc' },
         take: 10,
       }),
       prisma.lineup.findMany({
-        where: { date: { gte: today, lt: in7 }, deletedAt: null, ...teamWhere },
+        where: { date: { gte: today, lt: in7 }, deletedAt: null, ...scopedTeamWhere() },
         orderBy: { date: 'asc' },
         take: 10,
       }),

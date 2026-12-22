@@ -4,11 +4,12 @@ import { z } from 'zod'
 import { POSITION_VALUES } from '@/lib/labels'
 import { apiErrorMessage } from '@/lib/apiError'
 import { denyPlayers, denyTeam } from '@/lib/access'
-import { formatTeamLabel } from '@/lib/team'
+import { checkExtraTeams } from '@/lib/extraTeams'
+import { membershipOps } from '@/lib/playerTeams'
 
 const Schema = z.object({
   ids: z.array(z.string().min(1)).min(1),
-  action: z.enum(['archive', 'delete', 'setPosition', 'setSubTeam', 'setTrainingGroup', 'setTeam']),
+  action: z.enum(['archive', 'delete', 'setPosition', 'setSubTeam', 'setTrainingGroup', 'setTeam', 'addTeam', 'removeTeam']),
   value: z.string().nullable().optional(),
   reason: z.string().nullable().optional(),
 })
@@ -42,11 +43,26 @@ export async function POST(req: Request) {
       takenNumbers = new Set(taken.map((t) => t.jerseyNumber as number))
     }
 
+    // Zusätzliche Mannschaft (z.B. 1. und 2. Damen): Hauptmannschaft bleibt unverändert
+    let extraTeam: Awaited<ReturnType<typeof checkExtraTeams>>['teams'][number] | null = null
+    if (d.action === 'addTeam') {
+      const extra = await checkExtraTeams(d.value ? [d.value] : [])
+      if (extra.error) return extra.error
+      extraTeam = extra.teams[0] ?? null
+    }
+    if ((d.action === 'addTeam' || d.action === 'removeTeam') && !d.value) {
+      return NextResponse.json({ error: 'Keine Mannschaft gewählt.' }, { status: 400 })
+    }
+    if (d.action === 'removeTeam') {
+      const deniedTeam = denyTeam(d.value)
+      if (deniedTeam) return deniedTeam
+    }
+
     const players = await prisma.player.findMany({
       where: { id: { in: d.ids } },
       select: {
         id: true, firstName: true, lastName: true, position: true, subTeam: true, trainingGroup: true,
-        status: true, teamId: true, jerseyNumber: true,
+        status: true, teamId: true, extraTeamIds: true, jerseyNumber: true,
       },
     })
 
@@ -89,11 +105,11 @@ export async function POST(req: Request) {
           if (p.teamId === targetTeam.id) { skipped.push({ name, reason: 'bereits in dieser Mannschaft' }); continue }
           // Rückennummer ist je Mannschaft eindeutig: bei Konflikt entfernen
           const dropNumber = p.jerseyNumber != null && takenNumbers.has(p.jerseyNumber)
-          const now = new Date()
+          const extraTeamIds = p.extraTeamIds.filter((id) => id !== targetTeam!.id)
           await prisma.$transaction([
             prisma.player.update({
               where: { id: p.id },
-              data: { teamId: targetTeam.id, ...(dropNumber ? { jerseyNumber: null } : {}) },
+              data: { teamId: targetTeam.id, extraTeamIds, ...(dropNumber ? { jerseyNumber: null } : {}) },
             }),
             prisma.playerAudit.create({
               data: { playerId: p.id, field: 'teamId', oldValue: p.teamId, newValue: targetTeam.id },
@@ -103,16 +119,27 @@ export async function POST(req: Request) {
                   data: { playerId: p.id, field: 'jerseyNumber', oldValue: String(p.jerseyNumber), newValue: null },
                 })]
               : []),
-            prisma.teamMembership.updateMany({
-              where: { playerId: p.id, toDate: null },
-              data: { toDate: now },
-            }),
-            prisma.teamMembership.create({
-              data: { playerId: p.id, teamId: targetTeam.id, teamLabel: formatTeamLabel(targetTeam), fromDate: now },
-            }),
+            ...membershipOps(prisma, p.id, [targetTeam.id, ...extraTeamIds], p.extraTeamIds.includes(targetTeam.id) ? [] : [targetTeam]),
           ])
           if (p.jerseyNumber != null && !dropNumber) takenNumbers.add(p.jerseyNumber)
           if (dropNumber) skipped.push({ name, reason: `verschoben, Rückennummer #${p.jerseyNumber} war belegt und wurde entfernt` })
+          updated++
+        } else if (d.action === 'addTeam' || d.action === 'removeTeam') {
+          const has = p.extraTeamIds.includes(d.value!)
+          if (p.teamId === d.value) {
+            skipped.push({ name, reason: d.action === 'addTeam' ? 'bereits in dieser Mannschaft' : 'ist die Hauptmannschaft, bitte verschieben' })
+            continue
+          }
+          if (has === (d.action === 'addTeam')) { skipped.push({ name, reason: 'unverändert' }); continue }
+          const next = extraTeam ? [...p.extraTeamIds, extraTeam.id] : p.extraTeamIds.filter((id) => id !== d.value)
+          const str = (ids: string[]) => (ids.length ? [...ids].sort().join(', ') : null)
+          await prisma.$transaction([
+            prisma.player.update({ where: { id: p.id }, data: { extraTeamIds: next } }),
+            prisma.playerAudit.create({
+              data: { playerId: p.id, field: 'extraTeamIds', oldValue: str(p.extraTeamIds), newValue: str(next) },
+            }),
+            ...membershipOps(prisma, p.id, [p.teamId, ...next], extraTeam ? [extraTeam] : []),
+          ])
           updated++
         } else if (d.action === 'setTrainingGroup') {
           const next = d.value && d.value.trim() ? d.value.trim() : null

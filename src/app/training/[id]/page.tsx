@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { prisma } from '@/lib/prisma'
+import { inTeams } from '@/lib/playerTeams'
 import {
   formatDate,
   planPhaseKindLabel,
@@ -43,7 +44,7 @@ export default async function SeasonPlanDetail({ params }: { params: { id: strin
   // Verzahnung: nicht verfügbare Spielerinnen je Einheit-Datum (Verletzung/Ausfall)
   const players = plan.teamId
     ? await prisma.player.findMany({
-        where: { teamId: plan.teamId, leftAt: null },
+        where: { ...inTeams(plan.teamId), leftAt: null },
         select: {
           id: true,
           firstName: true,

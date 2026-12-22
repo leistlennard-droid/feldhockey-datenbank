@@ -14,7 +14,7 @@ function isoDay(d: Date | null | undefined): string {
 
 export default async function EditPlayerPage({ params }: { params: { id: string } }) {
   const [player, teams, availabilities, perms] = await Promise.all([
-    prisma.player.findUnique({ where: { id: params.id } }),
+    prisma.player.findUnique({ where: { id: params.id }, include: { team: true } }),
     getTeams(),
     prisma.availability.findMany({ where: { playerId: params.id }, orderBy: { startDate: 'desc' } }),
     getPerms(),
@@ -42,7 +42,12 @@ export default async function EditPlayerPage({ params }: { params: { id: string 
     phone: player.phone ?? null,
     isCaptain: player.isCaptain,
     teamId: player.teamId,
+    extraTeamIds: player.extraTeamIds,
   }
+
+  // Hauptmannschaft immer anbieten, auch wenn man nur auf die zweite Mannschaft Zugriff hat
+  const formTeams = teams.filter((t) => t.kind === 'PLAYERS')
+  const options = formTeams.some((t) => t.id === player.teamId) ? formTeams : [player.team, ...formTeams]
 
   return (
     <div>
@@ -52,7 +57,7 @@ export default async function EditPlayerPage({ params }: { params: { id: string 
       <h1 className="page-title mb-4">
         Stammdaten bearbeiten — {player.firstName} {player.lastName}
       </h1>
-      <PlayerForm teams={teams.filter((t) => t.kind === 'PLAYERS')} initial={initial} />
+      <PlayerForm teams={options} initial={initial} />
 
       <div className="card mt-4">
         <h3 className="section-title">Abwesenheiten (Urlaub, LK-Fahrt, Arbeit …)</h3>

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { getSession, isAdmin } from '@/lib/session'
-import { formatTeamLabel } from '@/lib/team'
+import { membershipOps } from '@/lib/playerTeams'
 import { apiErrorMessage } from '@/lib/apiError'
 
 // Saisonwechsel: neue Mannschaften anlegen, Spielerinnen verschieben,
@@ -21,6 +21,8 @@ const Schema = z.object({
         birthYearTo: z.number().int().min(1950).max(2100).nullable().optional(),
         // Trainer mit Zugriff auf diese alten Mannschaften bekommen auch die neue
         accessFromTeamIds: z.array(z.string()).default([]),
+        // Erwachsene: wer zusätzlich in dieser alten Mannschaft stand, steht zusätzlich in der neuen
+        replacesTeamIds: z.array(z.string()).default([]),
         playerIds: z.array(z.string()).default([]),
       }),
     )
@@ -42,15 +44,13 @@ export async function POST(req: Request) {
 
     const result = await prisma.$transaction(
       async (tx) => {
-        const now = new Date()
         const players = await tx.player.findMany({
           where: { id: { in: allIds } },
-          select: { id: true, teamId: true, jerseyNumber: true },
+          select: { id: true, teamId: true, extraTeamIds: true, jerseyNumber: true },
         })
         const byId = new Map(players.map((p) => [p.id, p]))
 
         async function movePlayers(team: { id: string; category: string; name: string; season: string | null; seasonType: string | null }, ids: string[]) {
-          const label = formatTeamLabel(team)
           const taken = new Set(
             (await tx.player.findMany({
               where: { teamId: team.id, jerseyNumber: { not: null }, id: { notIn: ids } },
@@ -63,9 +63,10 @@ export async function POST(req: Request) {
             if (!p || p.teamId === team.id) continue
             const dropNumber = p.jerseyNumber != null && taken.has(p.jerseyNumber)
             if (p.jerseyNumber != null && !dropNumber) taken.add(p.jerseyNumber)
+            const extraTeamIds = p.extraTeamIds.filter((x) => x !== team.id)
             await tx.player.update({
               where: { id },
-              data: { teamId: team.id, ...(dropNumber ? { jerseyNumber: null } : {}) },
+              data: { teamId: team.id, extraTeamIds, ...(dropNumber ? { jerseyNumber: null } : {}) },
             })
             await tx.playerAudit.create({ data: { playerId: id, field: 'teamId', oldValue: p.teamId, newValue: team.id } })
             if (dropNumber) {
@@ -73,8 +74,9 @@ export async function POST(req: Request) {
                 data: { playerId: id, field: 'jerseyNumber', oldValue: String(p.jerseyNumber), newValue: null },
               })
             }
-            await tx.teamMembership.updateMany({ where: { playerId: id, toDate: null }, data: { toDate: now } })
-            await tx.teamMembership.create({ data: { playerId: id, teamId: team.id, teamLabel: label, fromDate: now } })
+            await Promise.all(
+              membershipOps(tx, id, [team.id, ...extraTeamIds], p.extraTeamIds.includes(team.id) ? [] : [team]),
+            )
             moved++
           }
           return moved
@@ -101,6 +103,32 @@ export async function POST(req: Request) {
             }))
           if (!existing) created++
           moved += await movePlayers(team, t.playerIds)
+
+          if (t.replacesTeamIds.length) {
+            const extras = await tx.player.findMany({
+              where: { extraTeamIds: { hasSome: t.replacesTeamIds } },
+              select: { id: true, teamId: true, extraTeamIds: true },
+            })
+            for (const p of extras) {
+              const next = p.extraTeamIds.filter((x) => !t.replacesTeamIds.includes(x) && x !== team.id)
+              const add = p.teamId !== team.id
+              if (add) next.push(team.id)
+              await tx.player.update({ where: { id: p.id }, data: { extraTeamIds: next } })
+              await tx.playerAudit.create({
+                data: {
+                  playerId: p.id,
+                  field: 'extraTeamIds',
+                  oldValue: [...p.extraTeamIds].sort().join(', '),
+                  newValue: [...next].sort().join(', ') || null,
+                },
+              })
+              await Promise.all(
+                membershipOps(tx, p.id, [p.teamId, ...next], add && !p.extraTeamIds.includes(team.id) ? [team] : []),
+              )
+              const cached = byId.get(p.id)
+              if (cached) cached.extraTeamIds = next
+            }
+          }
 
           // Zugriff: wer eine der alten Mannschaften sehen durfte, sieht auch die neue
           if (t.accessFromTeamIds.length) {

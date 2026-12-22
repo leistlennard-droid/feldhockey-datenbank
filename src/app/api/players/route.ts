@@ -4,7 +4,9 @@ import { z } from 'zod'
 import { apiErrorMessage } from '@/lib/apiError'
 import { POSITION_VALUES } from '@/lib/labels'
 import { formatTeamLabel } from '@/lib/team'
-import { denyTeam, allowedTeamWhere } from '@/lib/access'
+import { denyTeam, allowedPlayerWhere } from '@/lib/access'
+import { checkExtraTeams } from '@/lib/extraTeams'
+import { membershipOps } from '@/lib/playerTeams'
 
 const PlayerSchema = z.object({
   firstName: z.string().min(1),
@@ -25,11 +27,12 @@ const PlayerSchema = z.object({
   statusUntil: z.string().optional().nullable(),
   statusNote: z.string().optional().nullable(),
   teamId: z.string().min(1),
+  extraTeamIds: z.array(z.string()).default([]), // weitere Mannschaften (Erwachsene)
 })
 
 export async function GET() {
   const players = await prisma.player.findMany({
-    where: allowedTeamWhere(),
+    where: allowedPlayerWhere(),
     orderBy: [{ position: 'asc' }, { lastName: 'asc' }],
     include: {
       _count: { select: { gameStats: true, conversations: true } },
@@ -44,6 +47,9 @@ export async function POST(req: Request) {
     const data = PlayerSchema.parse(body)
     const denied = denyTeam(data.teamId)
     if (denied) return denied
+    data.extraTeamIds = Array.from(new Set(data.extraTeamIds)).filter((id) => id !== data.teamId)
+    const extra = await checkExtraTeams(data.extraTeamIds)
+    if (extra.error) return extra.error
     const created = await prisma.player.create({
       data: {
         ...data,
@@ -60,6 +66,9 @@ export async function POST(req: Request) {
         fromDate: created.joinedAt,
       },
     })
+    if (extra.teams.length) {
+      await prisma.$transaction(membershipOps(prisma, created.id, [created.teamId, ...created.extraTeamIds], extra.teams))
+    }
     return NextResponse.json(created, { status: 201 })
   } catch (e: any) {
     return NextResponse.json({ error: apiErrorMessage(e) }, { status: 400 })

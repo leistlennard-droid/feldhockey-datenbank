@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { ATHLETIC_TESTS } from '@/lib/labels'
 
 type Team = { id: string; label: string }
-type PlayerLite = { id: string; name: string; teamId: string }
+type PlayerLite = { id: string; name: string; teamIds: string[] }
 
 export function TestDayForm({
   teams,
@@ -29,7 +29,7 @@ export function TestDayForm({
   const [error, setError] = useState<string | null>(null)
 
   const teamPlayers = useMemo(
-    () => players.filter((p) => p.teamId === teamId),
+    () => players.filter((p) => p.teamIds.includes(teamId)),
     [players, teamId],
   )
 

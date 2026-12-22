@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { inTeams } from '@/lib/playerTeams'
 import { z } from 'zod'
 import { apiErrorMessage } from '@/lib/apiError'
 import { getSession, isAdmin } from '@/lib/session'
@@ -44,7 +45,7 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
     return NextResponse.json({ error: 'Nur Admins dürfen Mannschaften löschen.' }, { status: 403 })
   }
   try {
-    const count = await prisma.player.count({ where: { teamId: params.id } })
+    const count = await prisma.player.count({ where: inTeams(params.id) })
     if (count > 0) {
       return NextResponse.json(
         {

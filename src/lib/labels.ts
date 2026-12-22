@@ -500,6 +500,7 @@ export function auditFieldLabel(field: string): string {
     cornerDefense: 'Eckenjob defensiv',
     leftReason: 'Austrittsgrund',
     teamId: 'Team',
+    extraTeamIds: 'Weitere Mannschaften',
   }
   return map[field] || field
 }
@@ -530,6 +531,8 @@ export function auditValueDisplay(
       return `${value}"`
     case 'teamId':
       return teams?.[value] ?? value
+    case 'extraTeamIds':
+      return value.split(', ').map((id) => teams?.[id] ?? id).join(', ')
     default:
       return value
   }

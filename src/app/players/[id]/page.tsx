@@ -152,6 +152,7 @@ export default async function PlayerPage({
   const teamMap: Record<string, string> = Object.fromEntries(
     allTeams.map((t) => [t.id, `${t.category} · ${t.name}`]),
   )
+  const extraTeams = allTeams.filter((t) => player.extraTeamIds.includes(t.id))
   const perms = await getPerms()
   if (!perms.KADER.view) return <NoAccess area="Kader" />
   const medical = perms.MEDICAL.view
@@ -284,6 +285,7 @@ export default async function PlayerPage({
                   <span className="inline-block w-2.5 h-2.5 rounded-full mr-1.5 align-middle" style={{ backgroundColor: player.team.color }} aria-hidden="true" />
                 )}
                 {teamLabel(player.team)}
+                {extraTeams.length > 0 && ` + ${extraTeams.map((t) => t.category).join(' + ')}`}
                 {player.subTeam && <> · <span className="font-medium text-ink-primary">{player.subTeam}</span></>}
                 {' · '}{positionLabel(player.position)}
                 {player.altPosition && ` (alt. ${positionLabel(player.altPosition)})`}

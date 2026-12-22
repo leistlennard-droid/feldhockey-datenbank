@@ -37,6 +37,8 @@ const STATUS_OPTS = [
 
 export type KaderRow = {
   id: string
+  isExtra: boolean // steht in der gewählten Mannschaft nur zusätzlich
+  otherTeams: string[] // weitere Mannschaften außer der gewählten
   firstName: string
   lastName: string
   position: string
@@ -85,7 +87,7 @@ export function KaderTable({
   teams = [],
   medical = false,
 }: {
-  teams?: { id: string; label: string }[]
+  teams?: { id: string; label: string; adult?: boolean }[]
   medical?: boolean
   rows: KaderRow[]
   teamId?: string | null
@@ -118,6 +120,8 @@ export function KaderTable({
   const [bulkTg, setBulkTg] = useState('')
   const moveTargets = teams.filter((t) => t.id !== teamId)
   const [bulkTeam, setBulkTeam] = useState('')
+  const addTargets = moveTargets.filter((t) => t.adult)
+  const [bulkAdd, setBulkAdd] = useState('')
   const [bulkReason, setBulkReason] = useState(BULK_REASONS[0])
   const [bulkBusy, setBulkBusy] = useState(false)
   const [bulkMsg, setBulkMsg] = useState<string | null>(null)
@@ -272,6 +276,7 @@ export function KaderTable({
           <span className="font-medium group-hover:text-accent">
             {r.firstName} {r.lastName}
             {r.isCaptain && <span className="ml-2 text-xs text-warn">©</span>}
+            {r.otherTeams.length > 0 && <span className="pill ml-2 font-normal">auch {r.otherTeams.join(', ')}</span>}
           </span>
         </Link>
       ),
@@ -568,6 +573,28 @@ export function KaderTable({
                     Verschieben
                   </button>
                 </div>
+              </div>
+            )}
+            {addTargets.length > 0 && (
+              <div>
+                <label className="label">Zusätzlich in Mannschaft</label>
+                <div className="flex gap-1">
+                  <select className="select" value={bulkAdd} onChange={(e) => setBulkAdd(e.target.value)}>
+                    <option value="">Mannschaft wählen …</option>
+                    {addTargets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                  </select>
+                  <button type="button" className="btn" disabled={bulkBusy || !bulkAdd} onClick={() => bulk('addTeam', bulkAdd)}>
+                    Aufnehmen
+                  </button>
+                </div>
+              </div>
+            )}
+            {teamId && rows.some((r) => r.isExtra && selected.has(r.id)) && (
+              <div>
+                <label className="label">Nur aus dieser Mannschaft</label>
+                <button type="button" className="btn" disabled={bulkBusy} onClick={() => bulk('removeTeam', teamId)}>
+                  Herausnehmen
+                </button>
               </div>
             )}
             <div>

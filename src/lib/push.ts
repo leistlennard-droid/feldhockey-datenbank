@@ -44,10 +44,10 @@ export async function notifyUserIds(
   }
 }
 
-// Push an alle Nutzer mit passender Rolle, die auf dieses Team zugreifen dürfen.
+// Push an alle Nutzer mit passender Rolle, die auf eines dieser Teams zugreifen dürfen.
 export async function notifyByRoleTeam(
   roles: string[],
-  teamId: string | null,
+  teamIds: string[],
   payload: Payload,
 ): Promise<{ sent: number }> {
   if (!ensureVapid()) return { sent: 0 }
@@ -61,7 +61,7 @@ export async function notifyByRoleTeam(
         (u) =>
           u.role === 'ADMIN' ||
           u.allowedTeamIds.length === 0 ||
-          (teamId ? u.allowedTeamIds.includes(teamId) : false),
+          teamIds.some((id) => u.allowedTeamIds.includes(id)),
       )
       .map((u) => u.id)
     if (targetIds.length === 0) return { sent: 0 }

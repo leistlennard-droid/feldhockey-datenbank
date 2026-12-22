@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { denyTeam } from '@/lib/access'
+import { allowedPlayerWhere, denyTeam } from '@/lib/access'
+import { inTeams, membershipOps } from '@/lib/playerTeams'
+import { isAdultCategory } from '@/lib/season'
 import { readXlsxFirstSheet } from '@/lib/xlsx'
 import { parseSpond } from '@/lib/spondImport'
 import { formatTeamLabel } from '@/lib/team'
@@ -31,13 +33,22 @@ export async function POST(req: Request) {
     }
 
     const existing = await prisma.player.findMany({
-      where: { teamId },
-      select: { firstName: true, lastName: true, birthDate: true, jerseyNumber: true },
+      where: inTeams(teamId),
+      select: { teamId: true, firstName: true, lastName: true, birthDate: true, jerseyNumber: true },
     })
-    const existKey = new Set(
-      existing.map((p) => `${p.firstName.toLowerCase()}|${p.lastName.toLowerCase()}|${p.birthDate.toISOString().slice(0, 10)}`),
-    )
-    const usedJerseys = new Set(existing.map((p) => p.jerseyNumber).filter((n): n is number => n != null))
+    const keyOf = (p: { firstName: string; lastName: string; birthDate: Date }) =>
+      `${p.firstName.toLowerCase()}|${p.lastName.toLowerCase()}|${p.birthDate.toISOString().slice(0, 10)}`
+    const existKey = new Set(existing.map(keyOf))
+    // Damen/Herren: wer schon in einer anderen Mannschaft steht, wird zusätzlich
+    // aufgenommen statt doppelt angelegt.
+    const elsewhere = isAdultCategory(team.category)
+      ? await prisma.player.findMany({
+          where: { AND: [allowedPlayerWhere(), { leftAt: null, team: { archived: false }, NOT: inTeams(teamId) }] },
+          select: { id: true, teamId: true, extraTeamIds: true, firstName: true, lastName: true, birthDate: true },
+        })
+      : []
+    const elsewhereByKey = new Map(elsewhere.map((p) => [keyOf(p), p]))
+    const usedJerseys = new Set(existing.filter((p) => p.teamId === teamId).map((p) => p.jerseyNumber).filter((n): n is number => n != null))
 
     const toCreate: any[] = []
     const skipped: { name: string; reason: string }[] = []
@@ -47,12 +58,26 @@ export async function POST(req: Request) {
         skipped.push({ name: p.rawName, reason: 'kein gültiges Geburtsdatum' })
         continue
       }
-      const key = `${p.firstName.toLowerCase()}|${p.lastName.toLowerCase()}|${p.birthDate.toISOString().slice(0, 10)}`
+      const key = keyOf({ ...p, birthDate: p.birthDate })
       if (existKey.has(key)) {
         skipped.push({ name: p.rawName, reason: 'existiert bereits im Team' })
         continue
       }
       existKey.add(key)
+
+      const known = elsewhereByKey.get(key)
+      if (known) {
+        const next = [...known.extraTeamIds, teamId]
+        await prisma.$transaction([
+          prisma.player.update({ where: { id: known.id }, data: { extraTeamIds: next } }),
+          prisma.playerAudit.create({
+            data: { playerId: known.id, field: 'extraTeamIds', oldValue: [...known.extraTeamIds].sort().join(', ') || null, newValue: [...next].sort().join(', ') },
+          }),
+          ...membershipOps(prisma, known.id, [known.teamId, ...next], [team]),
+        ])
+        skipped.push({ name: p.rawName, reason: 'gibt es schon, steht jetzt zusätzlich in dieser Mannschaft' })
+        continue
+      }
 
       let jersey = p.jersey
       if (jersey == null || usedJerseys.has(jersey)) jersey = null

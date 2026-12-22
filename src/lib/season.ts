@@ -22,13 +22,19 @@ export function nextSeasonLabel(label: string | null | undefined): string {
 
 // Kategorie einer Mannschaft lesen: „wU12.1“, „mU14“, „Mädchen B“, „Damen 1“ …
 export function parseCategory(category: string): { gender: Gender; age: number | null; index: number | null } {
-  const c = category.trim()
+  const c = category.trim().replace(/^\d+\.\s*/, '') // „2. Damen“ → „Damen“
   const m = c.match(/^([wmWM])?\s*U\s?(\d{1,2})(?:\s*[.\-]\s*(\d))?/)
   let gender: Gender = ''
   if (m?.[1]) gender = m[1].toLowerCase() as Gender
   else if (/^(damen|mädchen|maedchen|w)/i.test(c)) gender = 'w'
   else if (/^(herren|knaben|jungen|m)/i.test(c)) gender = 'm'
   return { gender, age: m ? Number(m[2]) : null, index: m?.[3] ? Number(m[3]) : null }
+}
+
+// Erwachsenen-Mannschaft („1. Damen“, „Herren 2“)? Nur dort kann man zusätzlich
+// zur Hauptmannschaft stehen.
+export function isAdultCategory(category: string): boolean {
+  return parseCategory(category).age == null && /damen|herren/i.test(category)
 }
 
 // Jahrgänge einer Altersklasse in einer Saison: [älterer, jüngerer]

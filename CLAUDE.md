@@ -205,7 +205,7 @@ npm run dev                 # http://localhost:3000
 6. Anthropometrie-Eingabeformular im Profil
 
 ## UI- und Zugriffs-Bausteine (Dez. 2026)
-- Zugriff: `src/lib/access.ts` (`denyTeam`, `denyPlayer`, `denyPlayerRecord`, `denyTeamRecord`, `allowedTeamWhere`) in jeder API-Route nutzen, bevor gelesen/geschrieben wird.
+- Zugriff: `src/lib/access.ts` (`denyTeam`, `denyPlayer`, `denyPlayerRecord`, `denyTeamRecord`, `allowedPlayerWhere`) in jeder API-Route nutzen, bevor gelesen/geschrieben wird.
 - Zeilen-Aktionen: `RowMenu` („…“-Menü, Portal mit fester Position); Einträge als `<button className="menu-item">`.
 - Einklappbare Formulare: `Disclosure`.
 - Design-Klassen in `globals.css`: `page-title`, `card`, `stat-tile`, `btn`/`btn-primary`/`btn-ghost`/`btn-danger`, `icon-btn`, `chip-toggle`, `pill`, `menu-panel`. Modals: `fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm`.
@@ -232,10 +232,15 @@ npm run dev                 # http://localhost:3000
 - „Spiel abschließen“ auf `/lineups/[id]` (`GameWrapUp`) bewertet alle Aufgestellten auf einmal über `/api/game-stats/bulk`; Einträge mit gleichem Datum + Gegner werden übersprungen.
 
 ## Saisonwechsel Jugend & Scouting-Pipeline (Paket E, Dez. 2026)
-- Assistent `/teams/neue-saison` (`SeasonWizard`, nur Admin): wählt Quellsaison + Feld/Halle, ordnet jede Spielerin per Jahrgang der neuen Altersklasse zu (`lib/season.ts`: `parseCategory`, `ageClassFor`, `birthYearsFor`; Regel per „Jahrgangsregel“ ±1 verschiebbar), je Altersklasse 1–3 Mannschaften (.1/.2/.3), Hochspielen und Wechsel in bestehende Mannschaften per Auswahl.
+- Assistent `/teams/neue-saison` (`SeasonWizard`, nur Admin): zeigt alle aktiven Jugendmannschaften unabhängig von Saison und Feld/Halle, nennt für fehlende den Grund, legt auch leere Altersklassen neu an und ordnet jede Spielerin per Jahrgang der neuen Altersklasse zu (`lib/season.ts`: `parseCategory`, `ageClassFor`, `birthYearsFor`; Regel per „Jahrgangsregel“ ±1 verschiebbar), je Altersklasse 1–3 Mannschaften (.1/.2/.3), Hochspielen und Wechsel in bestehende Mannschaften per Auswahl.
 - `/api/seasons/rollover` legt alles in einer Transaktion an: neue Teams mit `Team.birthYearFrom/To`, Spielerinnen verschieben (Audit, `TeamMembership`, Rückennummer bei Konflikt entfernen), Trainer-Zugriff (`User.allowedTeamIds`) von den alten auf die neuen Teams übertragen, alte Teams archivieren. Daten (Tests, Gespräche, Verletzungen) hängen an der Spielerin und wandern mit; teambezogene Daten (Aufstellungen, Testtage) bleiben beim archivierten Team.
 - Jugend erkennt der Assistent an Kategorien wie `wU12`, `mU14.2`. Erwachsenen-Teams nur, wenn angehakt.
 - Scouting: Umschalter Liste/Pipeline (`ScoutingViews` in `ScoutingBoard.tsx`, gemerkt in localStorage `hub.scoutingView`). Karten per Ziehen oder ‹ › verschieben, PATCH `/api/scouting/[id]` mit `status` (Audit läuft mit).
+
+## Mehrere Mannschaften pro Person (Dez. 2026)
+- `Player.teamId` bleibt die Hauptmannschaft (Rückennummer eindeutig je Hauptmannschaft). `Player.extraTeamIds` hält weitere Mannschaften, nur Damen/Herren (`isAdultCategory`, geprüft in `lib/extraTeams.ts`).
+- „Wer gehört zu Mannschaft X“ immer über `inTeams()` bzw. `playerTeamWhere()`, nie über `teamId` allein; Zugriff und Push über `playerTeamIds()` (`lib/playerTeams.ts`). Für Daten mit eigenem `teamId` (Einheiten, Aufstellungen) `scopedTeamWhere()`.
+- Pflege: Stammdaten („Spielt zusätzlich in“) oder Kader-Auswahl (`/api/players/bulk` `addTeam`/`removeTeam`). Archivieren/Löschen betrifft immer die ganze Person. Historie über `membershipOps()`. Der Saisonwechsel ersetzt die alte durch die neue Mannschaft (`replacesTeamIds`).
 
 ## Geburtstagserinnerung (Dez. 2026)
 - `lib/birthdays.ts` ist die Quelle für Push (`/api/cron/daily`), Banner und Liste: aktive Spielerinnen plus eigenes Trainerteam (`inClub`, mit Geburtsdatum, keine Kandidaten). Trainer-Geburtstage folgen der Vertraulichkeit des Trainer-Bereichs.

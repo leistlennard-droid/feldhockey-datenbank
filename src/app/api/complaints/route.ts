@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { getSession, canEdit } from '@/lib/session'
 import { syncPlayerStatusFromAbsences } from '@/lib/absenceSync'
+import { playerTeamIds } from '@/lib/playerTeams'
 import { notifyByRoleTeam } from '@/lib/push'
 import { apiErrorMessage } from '@/lib/apiError'
 
@@ -24,7 +25,7 @@ export async function POST(req: Request) {
     const d = Schema.parse(await req.json())
     const player = await prisma.player.findUnique({
       where: { id: d.playerId },
-      select: { firstName: true, lastName: true, teamId: true },
+      select: { firstName: true, lastName: true, teamId: true, extraTeamIds: true },
     })
     if (!player) return NextResponse.json({ error: 'Spielerin nicht gefunden.' }, { status: 404 })
 
@@ -48,7 +49,7 @@ export async function POST(req: Request) {
     await syncPlayerStatusFromAbsences(d.playerId)
 
     const name = `${player.firstName} ${player.lastName}`
-    await notifyByRoleTeam(['PHYSIO', 'ADMIN'], player.teamId, {
+    await notifyByRoleTeam(['PHYSIO', 'ADMIN'], playerTeamIds(player), {
       title: '🩺 Neue Beschwerde',
       body: `${s!.name} meldet: ${name} — ${d.complaint.slice(0, 80)}`,
       url: '/dashboard',

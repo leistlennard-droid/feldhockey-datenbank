@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { prisma } from '@/lib/prisma'
+import { inTeams } from '@/lib/playerTeams'
 import { formatDate, positionShort } from '@/lib/labels'
 import { LineupPitch, Jersey, type PitchPlayer } from '@/components/LineupPitch'
 import { PrintButton } from '@/components/PrintButton'
@@ -81,7 +82,7 @@ export default async function LineupViewPage({ params }: { params: { id: string 
   const roster: SquadPlayer[] = lineup.teamId
     ? (
         await prisma.player.findMany({
-          where: { teamId: lineup.teamId, leftAt: null },
+          where: { ...inTeams(lineup.teamId), leftAt: null },
           select: { id: true, firstName: true, lastName: true, jerseyNumber: true, position: true, isCaptain: true, subTeam: true },
         })
       ).map((p) => ({

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { prisma } from '@/lib/prisma'
+import { playerTeamIds } from '@/lib/playerTeams'
 import { getTeams, getSelectedTeamId } from '@/lib/team'
 import { TestDayForm } from '@/components/TestDayForm'
 import { teamLabel } from '@/lib/labels'
@@ -12,7 +13,7 @@ export default async function NewTestDayPage() {
     prisma.player.findMany({
       where: { status: { not: 'INACTIVE' } },
       orderBy: [{ lastName: 'asc' }],
-      select: { id: true, firstName: true, lastName: true, teamId: true },
+      select: { id: true, firstName: true, lastName: true, teamId: true, extraTeamIds: true },
     }),
   ])
   const selected = getSelectedTeamId()
@@ -28,7 +29,7 @@ export default async function NewTestDayPage() {
       </p>
       <TestDayForm
         teams={teams.filter((t) => t.kind === 'PLAYERS').map((t) => ({ id: t.id, label: teamLabel(t, { withName: true }) }))}
-        players={players.map((p) => ({ id: p.id, name: `${p.firstName} ${p.lastName}`, teamId: p.teamId }))}
+        players={players.map((p) => ({ id: p.id, name: `${p.firstName} ${p.lastName}`, teamIds: playerTeamIds(p) }))}
         defaultTeamId={selected ?? ''}
       />
     </div>
