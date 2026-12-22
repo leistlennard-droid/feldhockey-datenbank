@@ -3,6 +3,7 @@ import { cookies } from 'next/headers'
 import { prisma } from '@/lib/prisma'
 import { teamLabel } from '@/lib/labels'
 import { getSession, isAdmin } from '@/lib/session'
+import { inTeams } from '@/lib/playerTeams'
 
 export const TEAM_COOKIE = 'selectedTeamId'
 
@@ -27,11 +28,19 @@ export async function getTeams() {
   // Nicht-Admins nicht ein, dafür braucht es eine ausdrückliche Zuweisung.
   const where =
     s.teams !== '*' ? { id: { in: s.teams } } : isAdmin(s) ? {} : { kind: 'PLAYERS' as const }
-  return prisma.team.findMany({
-    where,
-    orderBy: [{ category: 'asc' }, { name: 'asc' }],
-    include: { _count: { select: { players: true, scoutingTargets: true } } },
-  })
+  const [teams, multi] = await Promise.all([
+    prisma.team.findMany({
+      where,
+      orderBy: [{ category: 'asc' }, { name: 'asc' }],
+      include: { _count: { select: { players: true, scoutingTargets: true } } },
+    }),
+    prisma.player.findMany({ where: { extraTeamIds: { isEmpty: false } }, select: { extraTeamIds: true } }),
+  ])
+  // Kadergröße inkl. Personen, die hier zusätzlich zur Hauptmannschaft stehen
+  return teams.map((t) => ({
+    ...t,
+    _count: { ...t._count, players: t._count.players + multi.filter((p) => p.extraTeamIds.includes(t.id)).length },
+  }))
 }
 
 // Ausgewähltes Team aus dem Cookie. null = "Alle (erlaubten) Teams".
@@ -42,7 +51,8 @@ export function getSelectedTeamId(): string | null {
 
 // Gemeinsame Scope-Logik: kombiniert Team-Auswahl (Cookie) mit den
 // erlaubten Teams der Session.
-function scopedTeamWhere(): TeamWhere {
+// Für Daten mit eigenem teamId (Einheiten, Aufstellungen); für Spielerinnen playerTeamWhere().
+export function scopedTeamWhere(): TeamWhere {
   const s = getSession()
   const sel = getSelectedTeamId()
   if (!s) return { teamId: { in: [] } } // kein Zugriff
@@ -51,15 +61,21 @@ function scopedTeamWhere(): TeamWhere {
   return { teamId: { in: s.teams } }
 }
 
-// where-Fragment für Player-Queries.
-export function playerTeamWhere(): TeamWhere {
-  return scopedTeamWhere()
+function scopedTeamIds(): string[] | null {
+  const { teamId } = scopedTeamWhere()
+  return teamId === undefined ? null : typeof teamId === 'string' ? [teamId] : teamId.in
+}
+
+// where-Fragment für Player-Queries (Haupt- oder weitere Mannschaft).
+export function playerTeamWhere(): Prisma.PlayerWhereInput {
+  const ids = scopedTeamIds()
+  return ids ? inTeams(ids) : {}
 }
 
 // where-Fragment für Queries über die player-Relation (Conversation, GameStat).
-export function viaPlayerTeamWhere(): { player?: { teamId: string | { in: string[] } } } {
-  const w = scopedTeamWhere()
-  return w.teamId !== undefined ? { player: { teamId: w.teamId } } : {}
+export function viaPlayerTeamWhere(): { player?: Prisma.PlayerWhereInput } {
+  const ids = scopedTeamIds()
+  return ids ? { player: inTeams(ids) } : {}
 }
 
 // where-Fragment für Scouting-Targets (Mannschaft, für die gescoutet wird).
@@ -82,7 +98,10 @@ export function scoutingAccessWhere(): Prisma.ScoutingTargetWhereInput {
   return isAdmin(s) ? {} : { OR: [{ teamId: null }, { team: { kind: 'PLAYERS' } }] }
 }
 
-// where-Fragment für AthleticTest (Team-Stempel des Tests).
-export function athleticTeamWhere(): TeamWhere {
-  return scopedTeamWhere()
+// where-Fragment für AthleticTest: Team-Stempel des Tests. Wer in mehreren
+// Mannschaften steht, erscheint mit allen Tests in jeder davon.
+export function athleticTeamWhere(): Prisma.AthleticTestWhereInput {
+  const ids = scopedTeamIds()
+  if (!ids) return {}
+  return { OR: [{ teamId: { in: ids } }, { player: { AND: [{ extraTeamIds: { isEmpty: false } }, inTeams(ids)] } }] }
 }

@@ -3,8 +3,9 @@ import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { apiErrorMessage } from '@/lib/apiError'
 import { POSITION_VALUES } from '@/lib/labels'
-import { formatTeamLabel } from '@/lib/team'
 import { denyPlayer, denyTeam } from '@/lib/access'
+import { checkExtraTeams } from '@/lib/extraTeams'
+import { membershipOps, playerTeamIds } from '@/lib/playerTeams'
 
 export async function GET(_: Request, { params }: { params: { id: string } }) {
   const denied = await denyPlayer(params.id)
@@ -46,6 +47,7 @@ const PlayerPatchSchema = z.object({
   attentionNote: z.string().nullable().optional(),
   leftReason: z.string().nullable().optional(),
   teamId: z.string().min(1).optional(),
+  extraTeamIds: z.array(z.string()).optional(), // weitere Mannschaften (Erwachsene)
 })
 
 const DATE_FIELDS = new Set(['birthDate', 'statusUntil'])
@@ -54,6 +56,7 @@ const DATE_FIELDS = new Set(['birthDate', 'statusUntil'])
 function norm(field: string, value: unknown): string | null {
   if (value === null || value === undefined || value === '') return null
   if (DATE_FIELDS.has(field)) return new Date(value as string).toISOString().slice(0, 10)
+  if (Array.isArray(value)) return value.length ? [...value].sort().join(', ') : null
   if (typeof value === 'boolean') return value ? 'true' : 'false'
   return String(value)
 }
@@ -66,18 +69,32 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     const data = PlayerPatchSchema.parse(body)
 
     const current = await prisma.player.findUnique({ where: { id: params.id } })
-    if (data.teamId) {
+    if (!current) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    if (data.teamId && data.teamId !== current.teamId) {
       const deniedTeam = denyTeam(data.teamId)
       if (deniedTeam) return deniedTeam
     }
-    if (!current) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+
+    // Mannschaften nach dem Speichern: Hauptmannschaft steht nie zusätzlich in extraTeamIds
+    const before = playerTeamIds(current)
+    const teamId = data.teamId ?? current.teamId
+    const extraTeamIds = Array.from(new Set(data.extraTeamIds ?? current.extraTeamIds)).filter((id) => id !== teamId)
+    if (data.extraTeamIds || data.teamId) data.extraTeamIds = extraTeamIds
+    const extra = await checkExtraTeams(extraTeamIds.filter((id) => !current.extraTeamIds.includes(id)))
+    if (extra.error) return extra.error
+    for (const id of current.extraTeamIds) {
+      const deniedTeam = extraTeamIds.includes(id) || id === teamId ? null : denyTeam(id)
+      if (deniedTeam) return deniedTeam
+    }
+    const teamIds = [teamId, ...extraTeamIds]
+    const newTeams = await prisma.team.findMany({ where: { id: { in: teamIds.filter((id) => !before.includes(id)) } } })
 
     // Diff: nur tatsächlich geänderte Felder protokollieren
     const audits: { field: string; oldValue: string | null; newValue: string | null }[] = []
     for (const [field, newRaw] of Object.entries(data)) {
-      const before = norm(field, (current as Record<string, unknown>)[field])
+      const old = norm(field, (current as Record<string, unknown>)[field])
       const after = norm(field, newRaw)
-      if (before !== after) audits.push({ field, oldValue: before, newValue: after })
+      if (old !== after) audits.push({ field, oldValue: old, newValue: after })
     }
 
     const { birthDate, statusUntil, ...rest } = data
@@ -103,27 +120,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
             }),
           ]
         : []),
+      ...(teamIds.join() !== before.join() ? membershipOps(prisma, params.id, teamIds, newTeams) : []),
     ])
-
-    // Teamwechsel → Zugehörigkeits-Historie fortschreiben
-    if (data.teamId && data.teamId !== current.teamId) {
-      const newTeam = await prisma.team.findUnique({ where: { id: data.teamId } })
-      const now = new Date()
-      await prisma.teamMembership.updateMany({
-        where: { playerId: params.id, toDate: null },
-        data: { toDate: now },
-      })
-      if (newTeam) {
-        await prisma.teamMembership.create({
-          data: {
-            playerId: params.id,
-            teamId: newTeam.id,
-            teamLabel: formatTeamLabel(newTeam),
-            fromDate: now,
-          },
-        })
-      }
-    }
 
     return NextResponse.json(updated)
   } catch (e: any) {

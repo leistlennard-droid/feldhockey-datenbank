@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { getSession, canEdit } from '@/lib/session'
+import { playerTeamIds } from '@/lib/playerTeams'
 import { notifyByRoleTeam } from '@/lib/push'
 import { apiErrorMessage } from '@/lib/apiError'
 
@@ -26,7 +27,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     const d = Schema.parse(await req.json())
     const abs = await prisma.absence.findUnique({
       where: { id: params.id },
-      include: { player: { select: { firstName: true, lastName: true, teamId: true } } },
+      include: { player: { select: { firstName: true, lastName: true, teamId: true, extraTeamIds: true } } },
     })
     if (!abs) return NextResponse.json({ error: 'Nicht gefunden.' }, { status: 404 })
 
@@ -44,7 +45,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     const toPhysio = s!.role === 'COACH' || s!.role === 'VIEWER'
     await notifyByRoleTeam(
       toPhysio ? ['PHYSIO', 'ADMIN'] : ['COACH'],
-      abs.player.teamId,
+      playerTeamIds(abs.player),
       {
         title: '💬 Reha-Abstimmung',
         body: `${s!.name} zu ${name}: ${d.body.slice(0, 80)}`,

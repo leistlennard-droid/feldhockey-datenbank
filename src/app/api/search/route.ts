@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { inTeams } from '@/lib/playerTeams'
 import { getSession, canMedical } from '@/lib/session'
 import { getPerms } from '@/lib/permissions'
 import { scoutingAccessWhere } from '@/lib/team'
@@ -13,7 +14,7 @@ export async function GET(req: Request) {
   if (q.length < 2) return NextResponse.json({ players: [], scouting: [] })
 
   const perms = await getPerms()
-  const teamScope = s.teams === '*' ? {} : { teamId: { in: s.teams } }
+  const teamScope = s.teams === '*' ? {} : inTeams(s.teams)
   // Vor- und/oder Nachname: jedes Wort muss irgendwo im Namen vorkommen
   const words = q.split(/\s+/).filter(Boolean).slice(0, 3)
   const nameWhere = {

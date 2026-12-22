@@ -260,6 +260,9 @@ model Player {
 
   teamId String
   team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  // Weitere Mannschaften neben der Hauptmannschaft (Erwachsene, z.B. 1. und 2. Damen).
+  // Abfragen über lib/playerTeams.ts
+  extraTeamIds String[] @default([])
 
   // Relations
   anthropometry    Anthropometry[]

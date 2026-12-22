@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { syncPlayerStatusFromAbsences } from '@/lib/absenceSync'
 import { getSession, canMedical } from '@/lib/session'
+import { playerTeamIds } from '@/lib/playerTeams'
 import { notifyByRoleTeam } from '@/lib/push'
 import { apiErrorMessage } from '@/lib/apiError'
 
@@ -35,7 +36,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     const d = PatchSchema.parse(body)
     const before = await prisma.absence.findUnique({
       where: { id: params.id },
-      include: { player: { select: { firstName: true, lastName: true, teamId: true } } },
+      include: { player: { select: { firstName: true, lastName: true, teamId: true, extraTeamIds: true } } },
     })
     const data: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(d)) {
@@ -51,7 +52,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       const nowCleared = d.trainingCleared === true && !before.trainingCleared
       const nowFit = d.rtpStage === 'MATCH_FIT' && before.rtpStage !== 'MATCH_FIT'
       if (nowCleared || nowFit) {
-        await notifyByRoleTeam(['COACH', 'VIEWER'], before.player.teamId, {
+        await notifyByRoleTeam(['COACH', 'VIEWER'], playerTeamIds(before.player), {
           title: '🟢 Trainingsfreigabe',
           body: `${name} ist ${nowFit ? 'wieder spielfit' : 'fürs Mannschaftstraining freigegeben'}.`,
           url: '/dashboard',

@@ -1,8 +1,10 @@
+import type { Prisma } from '@prisma/client'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { canAccessTeam, getSession, isAdmin } from '@/lib/session'
 import { scoutingAccessWhere } from '@/lib/team'
 import { getPerms } from '@/lib/permissions'
+import { inTeams, playerTeamIds } from '@/lib/playerTeams'
 
 // Zugriffsprüfungen für API-Routen: Nutzer mit eingeschränkten Mannschaften
 // dürfen nur Daten ihrer Mannschaften lesen/ändern. Rückgabe: null = erlaubt,
@@ -49,6 +51,10 @@ export async function denyCoachEdit(targetId: string): Promise<NextResponse | nu
     : NextResponse.json({ error: 'Keine Berechtigung zum Bearbeiten.' }, { status: 403 })
 }
 
+// Zugriff über irgendeine Mannschaft der Person (z.B. 1. oder 2. Damen).
+const canAccessPlayer = (s: ReturnType<typeof getSession>, p: { teamId: string; extraTeamIds: string[] }) =>
+  playerTeamIds(p).some((id) => canAccessTeam(s, id))
+
 export async function denyPlayer(playerId: string): Promise<NextResponse | null> {
   return denyPlayers([playerId])
 }
@@ -58,10 +64,10 @@ export async function denyPlayers(ids: string[]): Promise<NextResponse | null> {
   if (s?.teams === '*') return null
   const players = await prisma.player.findMany({
     where: { id: { in: ids } },
-    select: { teamId: true },
+    select: { teamId: true, extraTeamIds: true },
   })
   if (players.length !== new Set(ids).size) return notFound()
-  return players.every((p) => canAccessTeam(s, p.teamId)) ? null : notFound()
+  return players.every((p) => canAccessPlayer(s, p)) ? null : notFound()
 }
 
 // Einträge, die an einer Spielerin hängen (über die Relation `player`).
@@ -77,10 +83,10 @@ export async function denyPlayerRecord(model: PlayerOwned, id: string): Promise<
   if (s?.teams === '*') return null
   const rec = await (prisma[model] as any).findUnique({
     where: { id },
-    select: { player: { select: { teamId: true } } },
+    select: { player: { select: { teamId: true, extraTeamIds: true } } },
   })
   if (!rec) return notFound()
-  return canAccessTeam(s, rec.player.teamId) ? null : notFound()
+  return canAccessPlayer(s, rec.player) ? null : notFound()
 }
 
 // Einträge mit optionaler Mannschaft (teamId null = teamübergreifend).
@@ -95,14 +101,13 @@ export async function denyTeamRecord(model: TeamOwned, id: string): Promise<Next
   return canAccessTeam(s, rec.teamId) ? null : notFound()
 }
 
-// where-Fragmente für Listen: nur Mannschaften, die die Session sehen darf.
-export function allowedTeamWhere(): { teamId?: { in: string[] } } {
+// where-Fragmente für Listen: nur Spielerinnen, die die Session sehen darf.
+export function allowedPlayerWhere(): Prisma.PlayerWhereInput {
   const s = getSession()
-  if (!s) return { teamId: { in: [] } }
-  return s.teams === '*' ? {} : { teamId: { in: s.teams } }
+  if (s?.teams === '*') return {}
+  return inTeams(s ? s.teams : [])
 }
 
-export function allowedViaPlayerWhere(): { player?: { teamId: { in: string[] } } } {
-  const w = allowedTeamWhere()
-  return w.teamId ? { player: { teamId: w.teamId } } : {}
+export function allowedViaPlayerWhere(): { player?: Prisma.PlayerWhereInput } {
+  return getSession()?.teams === '*' ? {} : { player: allowedPlayerWhere() }
 }

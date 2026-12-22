@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { teamLabel, POSITIONS, TRAINING_GROUPS } from '@/lib/labels'
+import { isAdultCategory } from '@/lib/season'
 
 export type PlayerInitial = {
   id: string
@@ -17,9 +18,10 @@ export type PlayerInitial = {
   phone: string | null
   isCaptain: boolean
   teamId: string
+  extraTeamIds: string[] // weitere Mannschaften, z.B. 2. Damen
 }
 
-type Team = { id: string; name: string; category: string; season: string | null; seasonType: string | null }
+type Team = { id: string; name: string; category: string; season: string | null; seasonType: string | null; archived?: boolean }
 
 export function PlayerForm({
   teams,
@@ -44,7 +46,11 @@ export function PlayerForm({
     phone: initial?.phone ?? '',
     isCaptain: initial?.isCaptain ?? false,
     teamId: initial?.teamId ?? teams[0]?.id ?? '',
+    extraTeamIds: initial?.extraTeamIds ?? [],
   })
+  const extraOptions = teams.filter(
+    (t) => t.id !== f.teamId && isAdultCategory(t.category) && (!t.archived || f.extraTeamIds.includes(t.id)),
+  )
   function set<K extends keyof typeof f>(k: K, v: (typeof f)[K]) {
     setF((p) => ({ ...p, [k]: v }))
   }
@@ -69,6 +75,7 @@ export function PlayerForm({
       phone: f.phone || null,
       isCaptain: f.isCaptain,
       teamId: f.teamId,
+      extraTeamIds: f.extraTeamIds.filter((id) => id !== f.teamId),
     }
     const res = await fetch(isEdit ? `/api/players/${initial!.id}` : '/api/players', {
       method: isEdit ? 'PATCH' : 'POST',
@@ -139,6 +146,26 @@ export function PlayerForm({
           </datalist>
         </div>
       </div>
+
+      {extraOptions.length > 0 && (
+        <div>
+          <div className="label">Spielt zusätzlich in</div>
+          <div className="flex flex-wrap gap-2">
+            {extraOptions.map((t) => (
+              <label key={t.id} className="chip-toggle">
+                <input
+                  type="checkbox"
+                  checked={f.extraTeamIds.includes(t.id)}
+                  onChange={(e) =>
+                    set('extraTeamIds', e.target.checked ? [...f.extraTeamIds, t.id] : f.extraTeamIds.filter((id) => id !== t.id))
+                  }
+                />
+                {teamLabel(t)}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
         <div>

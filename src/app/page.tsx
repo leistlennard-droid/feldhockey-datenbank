@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { prisma } from '@/lib/prisma'
 import { calculateAge, teamLabel } from '@/lib/labels'
+import { playerTeamIds } from '@/lib/playerTeams'
+import { isAdultCategory } from '@/lib/season'
 import { playerTeamWhere, getSelectedTeamId, getTeams } from '@/lib/team'
 import { KaderTable, type KaderRow } from '@/components/KaderTable'
 import { UpcomingBirthdays } from '@/components/UpcomingBirthdays'
@@ -43,6 +45,8 @@ export default async function Home({
       trainingGroup: true,
       jerseyNumber: true,
       isCaptain: true,
+      teamId: true,
+      extraTeamIds: true,
       status: true,
       statusUntil: true,
       birthDate: true,
@@ -66,6 +70,12 @@ export default async function Home({
   })
 
   const selectedTeamId = getSelectedTeamId()
+  const multiIds = players.flatMap((p) => (p.extraTeamIds.length ? playerTeamIds(p) : []))
+  const teamNames = new Map(
+    multiIds.length
+      ? (await prisma.team.findMany({ where: { id: { in: multiIds } }, select: { id: true, category: true } })).map((t) => [t.id, t.category])
+      : [],
+  )
   // Statistiken zählen nur aktive Spielerinnen (archivierte ausblenden)
   const activePlayers = players.filter((p) => p.status !== 'INACTIVE')
   const totalPlayers = activePlayers.length
@@ -103,6 +113,10 @@ export default async function Home({
       availCurrent: current ? { reason: current.reason, endDate: current.endDate ? current.endDate.toISOString().slice(0, 10) : null } : null,
       availNext: next ? { reason: next.reason, startDate: next.startDate.toISOString().slice(0, 10) } : null,
       id: p.id,
+      isExtra: !!selectedTeamId && p.teamId !== selectedTeamId,
+      otherTeams: p.extraTeamIds.length
+        ? playerTeamIds(p).filter((id) => id !== (selectedTeamId ?? p.teamId)).map((id) => teamNames.get(id) ?? '').filter(Boolean)
+        : [],
       firstName: p.firstName,
       lastName: p.lastName,
       position: p.position,
@@ -190,7 +204,7 @@ export default async function Home({
           medical={canMedical(getSession())}
           teams={allTeams
             .filter((t) => !t.archived && t.kind === 'PLAYERS')
-            .map((t) => ({ id: t.id, label: teamLabel(t, { withName: true }) }))}
+            .map((t) => ({ id: t.id, label: teamLabel(t, { withName: true }), adult: isAdultCategory(t.category) }))}
         />
       </div>
     </div>

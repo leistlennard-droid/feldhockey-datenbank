@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { allowedTeamWhere } from '@/lib/access'
+import { allowedPlayerWhere } from '@/lib/access'
 import { readXlsxFirstSheet } from '@/lib/xlsx'
 import { ATHLETIC_TESTS, bestAttempt, attemptsNote } from '@/lib/labels'
 import { apiErrorMessage } from '@/lib/apiError'
@@ -103,7 +103,7 @@ export async function POST(req: Request) {
     const dataRows = matrix.slice(1).filter((r) => (r[idCol] ?? '').trim() !== '')
     const ids = Array.from(new Set(dataRows.map((r) => r[idCol].trim())))
     const players = await prisma.player.findMany({
-      where: { id: { in: ids }, ...allowedTeamWhere() },
+      where: { id: { in: ids }, ...allowedPlayerWhere() },
       select: { id: true, firstName: true, lastName: true, teamId: true },
     })
     const pMap = new Map(players.map((p) => [p.id, p]))

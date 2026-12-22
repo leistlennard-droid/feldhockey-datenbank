@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import webpush from 'web-push'
 import { buildBackup } from '@/lib/backup'
+import { playerTeamIds } from '@/lib/playerTeams'
 import { notifyByRoleTeam } from '@/lib/push'
-import { loadBirthdayPeople, uniquePeople, type BirthdayPerson } from '@/lib/birthdays'
+import { isMuted, loadBirthdayPeople, uniquePeople, type BirthdayPerson } from '@/lib/birthdays'
 import { DEFAULT_PERMS, loadPermMatrix } from '@/lib/permissions'
 
 export const runtime = 'nodejs'
@@ -35,12 +36,12 @@ async function remindPlannedReturns(y: number, m: number, d: number): Promise<nu
     const end = new Date(Date.UTC(y, m - 1, d + 1))
     const due = await prisma.absence.findMany({
       where: { actualReturn: null, expectedReturn: { gte: start, lt: end } },
-      include: { player: { select: { id: true, firstName: true, lastName: true, teamId: true, status: true } } },
+      include: { player: { select: { id: true, firstName: true, lastName: true, teamId: true, extraTeamIds: true, status: true } } },
     })
     let sent = 0
     for (const a of due) {
       if (a.player.status === 'INACTIVE') continue
-      const r = await notifyByRoleTeam(['ADMIN', 'COACH', 'PHYSIO'], a.player.teamId, {
+      const r = await notifyByRoleTeam(['ADMIN', 'COACH', 'PHYSIO'], playerTeamIds(a.player), {
         title: 'Rückkehr heute geplant',
         body: `Ist ${a.player.firstName} ${a.player.lastName} wieder verfügbar? Im Hub bestätigen oder verlängern.`,
         url: `/players/${a.player.id}?tab=gesundheit`,
@@ -197,14 +198,14 @@ export async function GET(req: Request) {
     // Trainerteam ist vertraulich: Gerät ohne aktiven Nutzer (Bootstrap/legacy)
     // bekommt nur Spielerinnen.
     if (!u) return !b.staff
-    if (u.role === 'ADMIN') return (u.isActive || !b.staff) && !(b.teamId && u.birthdayMutedTeamIds.includes(b.teamId))
+    if (u.role === 'ADMIN') return (u.isActive || !b.staff) && !isMuted(b, new Set(u.birthdayMutedTeamIds))
     if (b.staff) {
       // „Alle Mannschaften“ reicht nicht, es braucht die ausdrückliche Zuweisung.
       const role = u.role === 'ATHLETIC' ? 'VIEWER' : u.role
       const canView = (perms[role] ?? DEFAULT_PERMS.VIEWER).SCOUTING.view
-      return u.isActive && canView && !!b.teamId && u.allowedTeamIds.includes(b.teamId)
+      return u.isActive && canView && b.teamIds.some((id) => u.allowedTeamIds.includes(id))
     }
-    return u.allowedTeamIds.length === 0 || (!!b.teamId && u.allowedTeamIds.includes(b.teamId))
+    return u.allowedTeamIds.length === 0 || (b.teamIds.some((id) => u.allowedTeamIds.includes(id)))
   }
 
   let sent = 0
