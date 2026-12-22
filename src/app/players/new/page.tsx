@@ -5,7 +5,7 @@ import { PlayerForm } from '@/components/PlayerForm'
 export const dynamic = 'force-dynamic'
 
 export default async function NewPlayerPage() {
-  const teams = (await getTeams()).filter((t) => !t.archived)
+  const teams = (await getTeams()).filter((t) => !t.archived && t.kind === 'PLAYERS')
 
   return (
     <div>

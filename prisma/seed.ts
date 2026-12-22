@@ -312,6 +312,44 @@ async function main() {
     },
   })
 
+  // Trainer-Scouting (Mannschaft mit kind = STAFF, nur Admins / zugewiesene Nutzer)
+  const trainer = await prisma.team.create({
+    data: { name: 'HC Beispiel', category: 'Trainer', kind: 'STAFF' },
+  })
+  await prisma.scoutingTarget.create({
+    data: {
+      firstName: 'Robin',
+      lastName: 'Keller',
+      birthDate: new Date('1986-04-17'),
+      position: Position.UNKNOWN,
+      currentClub: 'TSV Muster',
+      teamId: trainer.id,
+      status: ScoutingStatus.TALKING,
+      coachRole: 'HEAD',
+      license: 'A-Lizenz',
+      targetTeam: 'Damen 1',
+      availableFrom: new Date('2027-07-01'),
+      experience: 'TSV Muster Damen (seit 2022), davor wU18',
+      strengths: ['Klare Spielidee', 'Entwicklung junger Spielerinnen'],
+      weaknesses: ['Wenig Erfahrung in der 1. Liga'],
+      reports: {
+        create: {
+          date: new Date('2026-12-10'),
+          occasion: 'TRAINING',
+          context: 'Einheit Damen, Pressing',
+          rating: 7.7,
+          cTraining: 8,
+          cTactics: 8,
+          cCommunication: 7,
+          recommendation: 'WATCH',
+          strengths: 'Gut strukturiert, viel Spielzeit',
+          weaknesses: 'Wie viel Zeit neben dem Beruf?',
+          notes: 'Zweites Gespräch vereinbaren.',
+        },
+      },
+    },
+  })
+
   console.log('✅ Seed abgeschlossen.')
   console.log(`   ${playerData.length} Spielerinnen in 2 Teams angelegt`)
   console.log('   Athletik-Batterie: IFT 30-15, 10/30 m, Richtungswechsel, Rotationswurf re./li.')

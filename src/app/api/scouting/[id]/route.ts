@@ -1,16 +1,9 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
-import { POSITION_VALUES } from '@/lib/labels'
-import { canAccessTeam, getSession } from '@/lib/session'
+import { COACH_ROLE_VALUES, POSITION_VALUES } from '@/lib/labels'
+import { canAccessScoutingTarget, denyStaffAwareTeam } from '@/lib/access'
 import { apiErrorMessage } from '@/lib/apiError'
-
-// Alt-Einträge ohne Mannschaft sieht nur, wer alle Teams sehen darf (Admin),
-// damit niemand Scouting einer fremden Mannschaft zu Gesicht bekommt.
-function canAccessTarget(teamId: string | null): boolean {
-  const s = getSession()
-  return teamId == null ? !!s && s.teams === '*' : canAccessTeam(s, teamId)
-}
 
 const TargetPatchSchema = z.object({
   firstName: z.string().min(1).optional(),
@@ -25,10 +18,17 @@ const TargetPatchSchema = z.object({
   strengths: z.array(z.string()).optional(),
   weaknesses: z.array(z.string()).optional(),
   notes: z.string().nullable().optional(),
+  coachRole: z.enum(COACH_ROLE_VALUES).nullable().optional(),
+  license: z.string().trim().nullable().optional(),
+  targetTeam: z.string().trim().nullable().optional(),
+  availableFrom: z.string().nullable().optional(),
+  contact: z.string().trim().nullable().optional(),
+  experience: z.string().trim().nullable().optional(),
+  conditions: z.string().trim().nullable().optional(),
   teamId: z.string().min(1, 'Bitte eine Mannschaft wählen.').optional(),
 })
 
-const DATE_FIELDS = new Set(['birthDate'])
+const DATE_FIELDS = new Set(['birthDate', 'availableFrom'])
 
 function norm(field: string, value: unknown): string | null {
   if (value === null || value === undefined || value === '') return null
@@ -42,11 +42,11 @@ export async function GET(_: Request, { params }: { params: { id: string } }) {
   const target = await prisma.scoutingTarget.findUnique({
     where: { id: params.id },
     include: {
-      reports: { orderBy: { date: 'desc' }, include: { scout: true } },
+      reports: { orderBy: { date: 'desc' }, include: { scout: { select: { name: true } } } },
       audits: { orderBy: { changedAt: 'desc' }, take: 50 },
     },
   })
-  if (!target || !canAccessTarget(target.teamId)) {
+  if (!target || !(await canAccessScoutingTarget(target.id))) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 })
   }
   return NextResponse.json(target)
@@ -57,12 +57,25 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     const body = await req.json()
     const data = TargetPatchSchema.parse(body)
 
-    const current = await prisma.scoutingTarget.findUnique({ where: { id: params.id } })
-    if (!current || !canAccessTarget(current.teamId)) {
+    const current = await prisma.scoutingTarget.findUnique({
+      where: { id: params.id },
+      include: { team: { select: { kind: true } } },
+    })
+    if (!current || !(await canAccessScoutingTarget(current.id))) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 })
     }
-    if (data.teamId !== undefined && !canAccessTeam(getSession(), data.teamId)) {
-      return NextResponse.json({ error: 'Kein Zugriff auf diese Mannschaft.' }, { status: 403 })
+    if (data.teamId !== undefined && data.teamId !== current.teamId) {
+      const denied = await denyStaffAwareTeam(data.teamId)
+      if (denied) return denied
+      // Trainerkandidaten und Spielerinnen haben verschiedene Felder und Berichte
+      const next = await prisma.team.findUnique({ where: { id: data.teamId }, select: { kind: true } })
+      if (!next) return NextResponse.json({ error: 'Mannschaft nicht gefunden.' }, { status: 400 })
+      if (next.kind !== (current.team?.kind ?? 'PLAYERS')) {
+        return NextResponse.json(
+          { error: 'Zwischen Trainer- und Spielerinnen-Scouting kann nicht verschoben werden.' },
+          { status: 400 },
+        )
+      }
     }
 
     const audits: { field: string; oldValue: string | null; newValue: string | null }[] = []
@@ -72,11 +85,14 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       if (before !== after) audits.push({ field, oldValue: before, newValue: after })
     }
 
-    const { birthDate, ...rest } = data
+    const { birthDate, availableFrom, ...rest } = data
     const updateData = {
       ...rest,
       ...(birthDate !== undefined
         ? { birthDate: birthDate ? new Date(birthDate) : null }
+        : {}),
+      ...(availableFrom !== undefined
+        ? { availableFrom: availableFrom ? new Date(availableFrom) : null }
         : {}),
     }
 
@@ -101,9 +117,9 @@ export async function DELETE(_: Request, { params }: { params: { id: string } })
   try {
     const current = await prisma.scoutingTarget.findUnique({
       where: { id: params.id },
-      select: { teamId: true },
+      select: { id: true },
     })
-    if (!current || !canAccessTarget(current.teamId)) {
+    if (!current || !(await canAccessScoutingTarget(current.id))) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 })
     }
     await prisma.scoutingTarget.delete({ where: { id: params.id } })

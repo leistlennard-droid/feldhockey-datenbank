@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { canAccessTeam, getSession } from '@/lib/session'
+import { canAccessTeam, getSession, isAdmin } from '@/lib/session'
+import { scoutingAccessWhere } from '@/lib/team'
 
 // Zugriffsprüfungen für API-Routen: Nutzer mit eingeschränkten Mannschaften
 // dürfen nur Daten ihrer Mannschaften lesen/ändern. Rückgabe: null = erlaubt,
@@ -15,6 +16,24 @@ export function denyTeam(teamId: string | null | undefined): NextResponse | null
   const s = getSession()
   if (s?.teams === '*') return null
   return canAccessTeam(s, teamId) ? null : forbidden()
+}
+
+// Wie denyTeam, aber Trainer-Mannschaften (kind = STAFF) nur für Admins und
+// ausdrücklich zugewiesene Nutzer. Für alles, was Trainerkandidaten berührt.
+export async function denyStaffAwareTeam(teamId: string): Promise<NextResponse | null> {
+  const denied = denyTeam(teamId)
+  if (denied) return denied
+  const s = getSession()
+  if (isAdmin(s) || s?.teams !== '*') return null
+  const team = await prisma.team.findUnique({ where: { id: teamId }, select: { kind: true } })
+  return team?.kind === 'STAFF' ? forbidden() : null
+}
+
+// Darf die Session diesen Scouting-Eintrag sehen? (Alt-Einträge ohne Mannschaft:
+// nur Vollzugriff)
+export async function canAccessScoutingTarget(id: string): Promise<boolean> {
+  const n = await prisma.scoutingTarget.count({ where: { AND: [{ id }, scoutingAccessWhere()] } })
+  return n > 0
 }
 
 export async function denyPlayer(playerId: string): Promise<NextResponse | null> {

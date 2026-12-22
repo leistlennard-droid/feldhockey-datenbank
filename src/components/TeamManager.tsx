@@ -12,6 +12,7 @@ type Team = {
   category: string
   seasonType: string | null
   archived?: boolean
+  kind?: string // STAFF = Trainer-Scouting
   color?: string | null
   birthYearFrom?: number | null
   birthYearTo?: number | null
@@ -88,9 +89,10 @@ function ColumnToggles({
   )
 }
 
-export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDelete?: boolean }) {
+export function TeamManager({ teams, canDelete = true, canStaff = false }: { teams: Team[]; canDelete?: boolean; canStaff?: boolean }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
+  const [kind, setKind] = useState<'PLAYERS' | 'STAFF'>('PLAYERS')
   const [name, setName] = useState('')
   const [category, setCategory] = useState('')
   const [season, setSeason] = useState('')
@@ -107,15 +109,29 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
     const res = await fetch('/api/teams', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, category, season: season.trim() || null, seasonType: seasonType || null }),
+      body: JSON.stringify({
+        name,
+        category,
+        kind,
+        season: season.trim() || null,
+        seasonType: kind === 'STAFF' ? null : seasonType || null,
+      }),
     })
     setBusy(false)
     if (res.ok) {
-      setName(''); setCategory(''); setSeason(''); setSeasonType('FELD'); setOpen(false)
+      setName(''); setCategory(''); setSeason(''); setSeasonType(''); setKind('PLAYERS'); setOpen(false)
       router.refresh()
     } else {
       setError((await res.json()).error ?? 'Fehler beim Anlegen')
     }
+  }
+
+  function chooseKind(k: 'PLAYERS' | 'STAFF') {
+    setKind(k)
+    if (k === 'STAFF') {
+      if (!category) setCategory('Trainer')
+      if (!name) setName(teams[0]?.name ?? '')
+    } else if (category === 'Trainer') setCategory('')
   }
 
   async function saveEdit(id: string) {
@@ -197,16 +213,31 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
 
         {open && (
           <form onSubmit={create} className="space-y-2 border border-border-tertiary rounded-md p-3 bg-bg-secondary mb-4">
+            {canStaff && (
+              <div className="inline-flex rounded-lg border border-border-tertiary bg-bg-primary p-0.5 text-sm" role="group" aria-label="Art der Mannschaft">
+                {([['PLAYERS', 'Spielerinnen'], ['STAFF', 'Trainer-Scouting']] as const).map(([v, l]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={kind === v}
+                    className={`px-3 py-1 rounded-md ${kind === v ? 'bg-bg-secondary font-medium text-ink-primary' : 'text-ink-secondary'}`}
+                    onClick={() => chooseKind(v)}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
               <div>
-                <label className="label">Kategorie / Unterteam *</label>
+                <label className="label">{kind === 'STAFF' ? 'Bezeichnung *' : 'Kategorie / Unterteam *'}</label>
                 <input className="input" placeholder="z.B. wU12.1" required value={category} onChange={(e) => setCategory(e.target.value)} />
               </div>
               <div>
                 <label className="label">Vereins-/Teamname *</label>
                 <input className="input" placeholder="HC Beispiel" required value={name} onChange={(e) => setName(e.target.value)} />
               </div>
-              <div>
+              <div className={kind === 'STAFF' ? 'hidden' : ''}>
                 <label className="label">Feld / Halle <span className="text-ink-tertiary">(optional)</span></label>
                 <select className="select" value={seasonType} onChange={(e) => setSeasonType(e.target.value)}>
                   <option value="">— keine Angabe —</option>
@@ -219,8 +250,9 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
               </div>
             </div>
             <p className="text-[11px] text-ink-tertiary">
-              Die Saison kannst du leer lassen und später ergänzen. Unterteams am besten als eigene
-              Kategorie anlegen (z.B. „wU12.1“, „wU12.2“), Feld und Halle getrennt.
+              {kind === 'STAFF'
+                ? 'Hier sammelst du Trainerkandidaten mit eigenem Bericht. Sichtbar nur für Admins und Personen, denen du diese Mannschaft in der Benutzerverwaltung zuweist.'
+                : 'Die Saison kannst du leer lassen und später ergänzen. Unterteams am besten als eigene Kategorie anlegen (z.B. „wU12.1“, „wU12.2“), Feld und Halle getrennt.'}
             </p>
             <div className="flex gap-2 justify-end">
               <button type="button" className="btn" onClick={() => setOpen(false)}>Abbrechen</button>
@@ -258,7 +290,7 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
                   </div>
                   <div className="space-y-3">
                     <ColorPicker value={t.color} onChange={(c) => setColor(t.id, c)} />
-                    <ColumnToggles team={t} onChange={(k, v) => setColumn(t.id, k, v)} />
+                    {t.kind !== 'STAFF' && <ColumnToggles team={t} onChange={(k, v) => setColumn(t.id, k, v)} />}
                   </div>
                   <div className="flex gap-2 justify-end">
                     <button className="btn" onClick={() => setEditId(null)}>Abbrechen</button>
@@ -272,7 +304,8 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
                       <div className="font-medium flex items-center gap-2">
                         <TeamDot color={t.color} />
                         {t.category}
-                        {t.archived && <span className="pill ml-2">archiviert</span>}
+                        {t.kind === 'STAFF' && <span className="pill pill-info ml-2">Trainer-Scouting</span>}
+                      {t.archived && <span className="pill ml-2">archiviert</span>}
                       </div>
                       <div className="text-xs text-ink-secondary">
                         {t.name}{t.seasonType ? ` · ${seasonTypeLabel(t.seasonType)}` : ''} · {t.season ?? <span className="italic text-ink-tertiary">ohne Saison</span>}
@@ -280,7 +313,7 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
                       </div>
                     </div>
                     <div className="text-right text-xs text-ink-secondary shrink-0">
-                      <div>{t._count?.players ?? 0} im Kader</div>
+                      {t.kind !== 'STAFF' && <div>{t._count?.players ?? 0} im Kader</div>}
                       <div>{t._count?.scoutingTargets ?? 0} im Scouting</div>
                     </div>
                   </div>
@@ -336,7 +369,7 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
                       </select>
                     </td>
                     <td><input className="input" placeholder="optional" value={edit.season} onChange={(e) => setEdit({ ...edit, season: e.target.value })} /></td>
-                    <td className="text-right">{t._count?.players ?? 0}</td>
+                    <td className="text-right">{t.kind === 'STAFF' ? '—' : t._count?.players ?? 0}</td>
                     <td className="text-right">{t._count?.scoutingTargets ?? 0}</td>
                     <td className="text-right whitespace-nowrap">
                       <button className="btn btn-primary mr-1" disabled={busy} onClick={() => saveEdit(t.id)}>Speichern</button>
@@ -348,6 +381,7 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
                     <td className="font-medium">
                       <TeamDot color={t.color} className="mr-2 align-middle" />
                       {t.category}
+                      {t.kind === 'STAFF' && <span className="pill pill-info ml-2">Trainer-Scouting</span>}
                       {t.archived && <span className="pill ml-2">archiviert</span>}
                     </td>
                     <td>{t.name}</td>
@@ -364,7 +398,7 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
                       {t.season ?? 'ohne Saison'}
                       {t.birthYearFrom && <span className="text-ink-tertiary"> · Jg. {t.birthYearFrom}/{t.birthYearTo}</span>}
                     </td>
-                    <td className="text-right">{t._count?.players ?? 0}</td>
+                    <td className="text-right">{t.kind === 'STAFF' ? '—' : t._count?.players ?? 0}</td>
                     <td className="text-right">{t._count?.scoutingTargets ?? 0}</td>
                     <td className="text-right whitespace-nowrap">
                       <button
@@ -395,7 +429,7 @@ export function TeamManager({ teams, canDelete = true }: { teams: Team[]; canDel
                   <td colSpan={7} className="bg-bg-secondary/40">
                     <div className="space-y-3">
                     <ColorPicker value={t.color} onChange={(c) => setColor(t.id, c)} />
-                    <ColumnToggles team={t} onChange={(k, v) => setColumn(t.id, k, v)} />
+                    {t.kind !== 'STAFF' && <ColumnToggles team={t} onChange={(k, v) => setColumn(t.id, k, v)} />}
                   </div>
                   </td>
                 </tr>

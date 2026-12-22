@@ -1,7 +1,10 @@
+import Link from 'next/link'
 import { getSession } from '@/lib/session'
+import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import {
   calculateAge,
+  COACH_ROLES,
   formatDate,
   POSITIONS,
   scoutingStatusLabel,
@@ -19,14 +22,27 @@ export const dynamic = 'force-dynamic'
 const TIER_W: Record<string, number> = { SOFORT: 0, PERSPEKTIVE: 1, BEOBACHTEN: 2 }
 const FUNNEL = ['OBSERVING', 'CONTACT', 'TALKING', 'OFFER_MADE', 'SIGNED'] as const
 
-export default async function ScoutingPage() {
+export default async function ScoutingPage({ searchParams }: { searchParams: { art?: string } }) {
   const perms = await getPerms()
   if (!perms.SCOUTING.view) return <NoAccess area="Scouting" />
   const selectedTeamId = getSelectedTeamId()
   const allTeams = await getTeams()
   const teams = allTeams.filter((t) => !t.archived)
   const selectedTeam = teams.find((t) => t.id === selectedTeamId) ?? null
-  const teamScope = scoutingTeamWhere()
+  // Trainerkandidaten und Spielerinnen werden nie gemischt: entweder über die
+  // gewählte Mannschaft oder (bei „Alle“) über den Umschalter ?art=trainer.
+  const staffTeams = teams.filter((t) => t.kind === 'STAFF')
+  const staff = selectedTeam
+    ? selectedTeam.kind === 'STAFF'
+    : searchParams.art === 'trainer' && staffTeams.length > 0
+  const formTeams = teams.filter((t) => (t.kind === 'STAFF') === staff)
+  const squads = Array.from(new Set(teams.filter((t) => t.kind === 'PLAYERS').map((t) => t.category)))
+  const teamScope: Prisma.ScoutingTargetWhereInput = {
+    AND: [
+      scoutingTeamWhere(),
+      staff ? { team: { kind: 'STAFF' } } : { OR: [{ teamId: null }, { team: { kind: 'PLAYERS' } }] },
+    ],
+  }
 
   const [targets, activePlayers, avgAgg, unassigned] = await Promise.all([
     prisma.scoutingTarget.findMany({
@@ -53,7 +69,7 @@ export default async function ScoutingPage() {
       _avg: { rating: true },
     }),
     // Alt-Einträge ohne Mannschaft: nur relevant, wenn eine Mannschaft gewählt ist
-    selectedTeam && getSession()?.teams === '*'
+    selectedTeam && !staff && getSession()?.teams === '*'
       ? prisma.scoutingTarget.count({ where: { teamId: null } })
       : Promise.resolve(0),
   ])
@@ -94,6 +110,10 @@ export default async function ScoutingPage() {
       need: needOf(t.position),
       boardRank,
       team: t.team ? teamLabel(t.team) : null,
+      coachRole: t.coachRole,
+      license: t.license,
+      targetTeam: t.targetTeam,
+      availableFrom: t.availableFrom ? t.availableFrom.toISOString().slice(0, 10) : null,
     }
   })
 
@@ -116,13 +136,35 @@ export default async function ScoutingPage() {
     need: needOf(p.value),
   }))
 
+  const roleRows = COACH_ROLES.map(([value, label]) => {
+    const open = targets.filter(
+      (t) => t.coachRole === value && t.status !== 'ARCHIVED' && t.status !== 'REJECTED',
+    )
+    return { label, count: open.length, talking: open.filter((t) => t.status === 'TALKING' || t.status === 'OFFER_MADE').length }
+  })
+
   return (
     <div>
       <h1 className="page-title mb-1">
-        Scouting · Big Board
+        {staff ? 'Scouting · Trainer' : 'Scouting · Big Board'}
         {selectedTeam && <span className="text-ink-secondary font-normal"> · {teamLabel(selectedTeam)}</span>}
       </h1>
-      <p className="page-subtitle mb-5">{selectedTeam ? 'Beobachtete Spielerinnen dieser Mannschaft.' : 'Alle Mannschaften. Oben eine Mannschaft wählen, um zu filtern.'}</p>
+      <p className="page-subtitle mb-5">{staff ? 'Trainerkandidaten. Nur für Admins und ausdrücklich zugewiesene Personen sichtbar.' : selectedTeam ? 'Beobachtete Spielerinnen dieser Mannschaft.' : 'Alle Mannschaften. Oben eine Mannschaft wählen, um zu filtern.'}</p>
+
+      {!selectedTeam && staffTeams.length > 0 && (
+        <div className="inline-flex rounded-lg border border-border-tertiary p-0.5 mb-4 text-sm">
+          {([[false, 'Spielerinnen', '/scouting'], [true, 'Trainer', '/scouting?art=trainer']] as const).map(([v, label, href]) => (
+            <Link
+              key={href}
+              href={href}
+              aria-current={staff === v ? 'page' : undefined}
+              className={`px-3 py-1 rounded-md ${staff === v ? 'bg-bg-secondary font-medium text-ink-primary' : 'text-ink-secondary'}`}
+            >
+              {label}
+            </Link>
+          ))}
+        </div>
+      )}
 
       {unassigned > 0 && (
         <div className="card mb-4 border-warn/40 bg-warn-bg/40 text-sm">
@@ -133,7 +175,7 @@ export default async function ScoutingPage() {
       )}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-        <Metric label="Beobachtungsliste" value={String(total)} sub="Spielerinnen" />
+        <Metric label="Beobachtungsliste" value={String(total)} sub={staff ? 'Kandidaten' : 'Spielerinnen'} />
         <Metric label="In Verhandlung" value={String(funnel[2].count)} sub="Status: Gespräch" />
         <Metric label="Verpflichtet" value={String(signed)} sub="kommende Saison" />
         <Metric label="Conversion" value={`${conversion}%`} sub="Pipeline → Verpflichtet" />
@@ -161,6 +203,22 @@ export default async function ScoutingPage() {
           </div>
         </div>
 
+        {staff ? (
+        <div className="card">
+          <h3 className="section-title">Kandidaten je Rolle</h3>
+          <div className="space-y-1 text-sm">
+            {roleRows.map((r) => (
+              <div key={r.label} className="flex items-center justify-between">
+                <span className={r.count === 0 ? 'text-ink-tertiary' : ''}>{r.label}</span>
+                <span className="flex items-center gap-2">
+                  {r.talking > 0 && <span className="pill pill-info">{r.talking} in Verhandlung</span>}
+                  <span className={r.count === 0 ? 'text-ink-tertiary' : 'font-medium'}>{r.count}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+        ) : (
         <div className="card">
           <h3 className="section-title">
             Kaderbedarf je Position
@@ -185,17 +243,20 @@ export default async function ScoutingPage() {
             ))}
           </div>
         </div>
+        )}
       </div>
 
       <div className="card mb-4">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h3 className="section-title mb-0">Big Board</h3>
+          <h3 className="section-title mb-0">{staff ? 'Kandidaten' : 'Big Board'}</h3>
           <NewScoutingTargetForm
-            teams={teams.map((t) => ({ id: t.id, label: teamLabel(t, { withName: true }) }))}
+            teams={formTeams.map((t) => ({ id: t.id, label: teamLabel(t, { withName: true }) }))}
             defaultTeamId={selectedTeamId}
+            staff={staff}
+            squads={squads}
           />
         </div>
-        <ScoutingViews rows={rows} showTeam={!selectedTeam} canEdit={perms.SCOUTING.edit} />
+        <ScoutingViews rows={rows} showTeam={!selectedTeam && (!staff || staffTeams.length > 1)} canEdit={perms.SCOUTING.edit} staff={staff} />
       </div>
     </div>
   )

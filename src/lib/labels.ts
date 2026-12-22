@@ -252,6 +252,48 @@ export const SCOUTING_CATEGORIES = [
   ['sGame', 'Tor-/Defensivgefahr'],
 ] as const
 
+// ---- Trainer-Scouting (Mannschaft mit kind = STAFF) ----
+
+export const COACH_ROLES = [
+  ['HEAD', 'Cheftrainer/in'],
+  ['ASSISTANT', 'Co-Trainer/in'],
+  ['GOALKEEPING', 'Torwarttrainer/in'],
+  ['ATHLETIC', 'Athletiktrainer/in'],
+  ['YOUTH', 'Jugendtrainer/in'],
+  ['OTHER', 'Sonstige'],
+] as const
+export const COACH_ROLE_VALUES = ['HEAD', 'ASSISTANT', 'GOALKEEPING', 'ATHLETIC', 'YOUTH', 'OTHER'] as const
+
+export function coachRoleLabel(r: string | null | undefined): string {
+  if (!r) return '—'
+  return COACH_ROLES.find(([v]) => v === r)?.[1] ?? r
+}
+
+// Bewertungsraster je Trainer-Bericht
+export const COACH_CATEGORIES = [
+  ['cTraining', 'Trainingsgestaltung'],
+  ['cTactics', 'Taktik / Spielidee'],
+  ['cCoaching', 'Coaching im Spiel'],
+  ['cLeadership', 'Führung / Auftreten'],
+  ['cCommunication', 'Kommunikation'],
+  ['cDevelopment', 'Spielerentwicklung'],
+  ['cFit', 'Passung zum Verein'],
+] as const
+
+export const COACH_OCCASIONS = [
+  ['TRAINING', 'Training beobachtet'],
+  ['GAME', 'Spiel beobachtet'],
+  ['TALK', 'Gespräch'],
+  ['TRIAL', 'Probetraining bei uns'],
+  ['REFERENCE', 'Referenz eingeholt'],
+] as const
+export const COACH_OCCASION_VALUES = ['TRAINING', 'GAME', 'TALK', 'TRIAL', 'REFERENCE'] as const
+
+export function coachOccasionLabel(o: string | null | undefined): string {
+  if (!o) return ''
+  return COACH_OCCASIONS.find(([v]) => v === o)?.[1] ?? o
+}
+
 export const SCOUTING_RECOMMENDATIONS = [
   ['SIGN', 'Verpflichten'],
   ['WATCH', 'Weiter beobachten'],
@@ -468,6 +510,13 @@ export function scoutingAuditFieldLabel(field: string): string {
     teamId: 'Mannschaft',
     status: 'Status',
     fitScore: 'Fit-Score',
+    coachRole: 'Rolle',
+    license: 'Lizenz',
+    targetTeam: 'Vorgesehen für',
+    availableFrom: 'Verfügbar ab',
+    contact: 'Kontakt',
+    experience: 'Stationen',
+    conditions: 'Rahmenbedingungen',
     tier: 'Tier',
     priority: 'Priorität',
     strengths: 'Stärken',
@@ -492,6 +541,10 @@ export function scoutingAuditValueDisplay(
       return positionLabel(value)
     case 'birthDate':
       return formatDate(value)
+    case 'availableFrom':
+      return formatDate(value)
+    case 'coachRole':
+      return coachRoleLabel(value)
     case 'tier':
       return scoutingTierLabel(value)
     case 'priority':

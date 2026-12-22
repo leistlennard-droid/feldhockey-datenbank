@@ -1,7 +1,8 @@
+import type { Prisma } from '@prisma/client'
 import { cookies } from 'next/headers'
 import { prisma } from '@/lib/prisma'
 import { teamLabel } from '@/lib/labels'
-import { getSession } from '@/lib/session'
+import { getSession, isAdmin } from '@/lib/session'
 
 export const TEAM_COOKIE = 'selectedTeamId'
 
@@ -22,7 +23,10 @@ export async function getTeams() {
   const s = getSession()
   // Ohne Login keine Mannschaftsnamen preisgeben (z. B. auf der Login-Seite).
   if (!s) return []
-  const where = s.teams !== '*' ? { id: { in: s.teams } } : {}
+  // Trainer-Scouting ist vertraulich: „alle Mannschaften“ schließt es für
+  // Nicht-Admins nicht ein, dafür braucht es eine ausdrückliche Zuweisung.
+  const where =
+    s.teams !== '*' ? { id: { in: s.teams } } : isAdmin(s) ? {} : { kind: 'PLAYERS' as const }
   return prisma.team.findMany({
     where,
     orderBy: [{ category: 'asc' }, { name: 'asc' }],
@@ -59,8 +63,17 @@ export function viaPlayerTeamWhere(): { player?: { teamId: string | { in: string
 }
 
 // where-Fragment für Scouting-Targets (Mannschaft, für die gescoutet wird).
-export function scoutingTeamWhere(): TeamWhere {
-  return scopedTeamWhere()
+export function scoutingTeamWhere(): Prisma.ScoutingTargetWhereInput {
+  return { AND: [scopedTeamWhere(), scoutingAccessWhere()] }
+}
+
+// Alles, was die Session im Scouting sehen darf (ohne Team-Auswahl).
+// Trainerkandidaten: nur Admins und Nutzer mit ausdrücklich zugewiesener Mannschaft.
+export function scoutingAccessWhere(): Prisma.ScoutingTargetWhereInput {
+  const s = getSession()
+  if (!s) return { teamId: { in: [] } }
+  if (s.teams !== '*') return { teamId: { in: s.teams } }
+  return isAdmin(s) ? {} : { OR: [{ teamId: null }, { team: { kind: 'PLAYERS' } }] }
 }
 
 // where-Fragment für AthleticTest (Team-Stempel des Tests).

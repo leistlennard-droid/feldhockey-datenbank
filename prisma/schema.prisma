@@ -24,6 +24,7 @@ model Team {
   category   String     // z.B. "Damen 1", "wU12.1", "wU12.2"
   seasonType SeasonType? // Feld- vs. Hallensaison, optional (leer = ohne Angabe)
   archived   Boolean    @default(false) // archiviert = aus Auswahl/Switcher ausgeblendet
+  kind       TeamKind   @default(PLAYERS) // STAFF = „Trainer“: reine Scouting-Mannschaft für Trainerkandidaten
   color      String?    // Erkennungsfarbe der Mannschaft (Hex), z.B. "#4A6A8C"
   // Jugend: Jahrgänge dieser Mannschaft (z.B. 2014–2015), gesetzt vom Saisonwechsel
   birthYearFrom Int?
@@ -47,6 +48,11 @@ model Team {
 
   @@unique([category, name, season, seasonType])
   @@map("teams")
+}
+
+enum TeamKind {
+  PLAYERS
+  STAFF
 }
 
 // Spieltag-Aufstellung für den Trainerstab
@@ -731,6 +737,15 @@ model ScoutingTarget {
   weaknesses  String[]
   notes       String?
 
+  // Nur Trainerkandidaten (Mannschaft mit kind = STAFF); position ist dort UNKNOWN
+  coachRole     String?   // Schlüssel aus COACH_ROLES (lib/labels.ts)
+  license       String?   // z.B. "A-Lizenz"
+  targetTeam    String?   // vorgesehen für, z.B. "Damen 1"
+  availableFrom DateTime?
+  contact       String?   // Telefon / E-Mail
+  experience    String?   // bisherige Stationen
+  conditions    String?   // Umfang, Gehaltsvorstellung, Vertragslage
+
   // Mannschaft, für die gescoutet wird (Pflicht bei neuen Einträgen;
   // nullable nur für Alt-Einträge vor der Zuordnung)
   teamId String?
@@ -784,6 +799,15 @@ model ScoutingReport {
   sAthletic  Int?    // Athletik
   sMentality Int?    // Persönlichkeit / Mentalität
   sGame      Int?    // Tor-/Defensivgefahr
+  // Raster für Trainerkandidaten (1–10), optional
+  cTraining      Int? // Trainingsgestaltung
+  cTactics       Int? // Taktik / Spielidee
+  cCoaching      Int? // In-Game-Coaching
+  cLeadership    Int? // Führung / Auftreten
+  cCommunication Int? // Kommunikation
+  cDevelopment   Int? // Spielerentwicklung
+  cFit           Int? // Passung zum Verein
+  occasion       String? // Schlüssel aus COACH_OCCASIONS (nur Trainer)
   recommendation String? // SIGN | WATCH | REJECT
   notes     String
   strengths String?

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { getSession, canEdit } from '@/lib/session'
+import { canAccessScoutingTarget } from '@/lib/access'
 import webpush from 'web-push'
 import { apiErrorMessage } from '@/lib/apiError'
 
@@ -56,9 +57,13 @@ export async function GET(req: Request) {
   const url = new URL(req.url)
   const entityType = url.searchParams.get('entityType')
   const entityId = url.searchParams.get('entityId')
+  // Scouting-Notizen nur zu Einträgen, die man sehen darf (nie in Sammelabfragen)
+  if (entityType === 'SCOUT' && !(entityId && (await canAccessScoutingTarget(entityId)))) {
+    return NextResponse.json({ error: 'Eintrag nicht gefunden.' }, { status: 404 })
+  }
   const items = await prisma.teamNote.findMany({
     where: {
-      ...(entityType ? { entityType } : {}),
+      ...(entityType ? { entityType } : { entityType: { not: 'SCOUT' } }),
       ...(entityId ? { entityId } : {}),
     },
     orderBy: { createdAt: 'desc' },
@@ -72,6 +77,9 @@ export async function POST(req: Request) {
   if (!canEdit(s)) return NextResponse.json({ error: 'Nur Trainerstab.' }, { status: 403 })
   try {
     const d = PostSchema.parse(await req.json())
+    if (d.entityType === 'SCOUT' && !(await canAccessScoutingTarget(d.entityId))) {
+      return NextResponse.json({ error: 'Eintrag nicht gefunden.' }, { status: 404 })
+    }
     const created = await prisma.teamNote.create({
       data: {
         entityType: d.entityType,

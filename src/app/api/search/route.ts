@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSession, canMedical } from '@/lib/session'
 import { getPerms } from '@/lib/permissions'
-import { positionShort, statusLabel, teamLabel } from '@/lib/labels'
+import { scoutingAccessWhere } from '@/lib/team'
+import { coachRoleLabel, positionShort, statusLabel, teamLabel } from '@/lib/labels'
 
 // Globale Suche (⌘K): Spielerinnen + Scouting, nur in den erlaubten Mannschaften
 export async function GET(req: Request) {
@@ -35,8 +36,9 @@ export async function GET(req: Request) {
       : Promise.resolve([]),
     perms.SCOUTING.view
       ? prisma.scoutingTarget.findMany({
-          where: { ...teamScope, ...nameWhere },
+          where: { AND: [scoutingAccessWhere(), nameWhere] },
           orderBy: { lastName: 'asc' },
+          include: { team: { select: { kind: true } } },
           take: 5,
         })
       : Promise.resolve([]),
@@ -56,7 +58,7 @@ export async function GET(req: Request) {
     scouting: scouting.map((t) => ({
       id: t.id,
       name: `${t.firstName} ${t.lastName}`,
-      sub: `${t.currentClub} · ${positionShort(t.position)}`,
+      sub: `${t.currentClub} · ${t.team?.kind === 'STAFF' ? coachRoleLabel(t.coachRole) : positionShort(t.position)}`,
     })),
   })
 }

@@ -20,10 +20,10 @@ export default async function TeamsPage() {
         {admin && <Link href="/teams/neue-saison" className="btn">Neue Saison anlegen</Link>}
       </div>
 
-      <TeamManager teams={teams} canDelete={admin} />
+      <TeamManager teams={teams} canDelete={admin} canStaff={admin} />
 
       <h2 className="text-sm font-medium text-ink-secondary mt-6 mb-2">Werkzeuge</h2>
-      <SpondImport teams={teams.filter((t) => !t.archived)} />
+      <SpondImport teams={teams.filter((t) => !t.archived && t.kind === 'PLAYERS')} />
       {admin && (
       <div className="card mb-4 flex flex-col sm:flex-row sm:items-center gap-2">
         <div className="flex-1 text-sm">

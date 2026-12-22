@@ -32,6 +32,9 @@ export async function POST(req: Request) {
       if (deniedTeam) return deniedTeam
       targetTeam = await prisma.team.findUnique({ where: { id: d.value } })
       if (!targetTeam) return NextResponse.json({ error: 'Mannschaft nicht gefunden.' }, { status: 404 })
+      if (targetTeam.kind === 'STAFF') {
+        return NextResponse.json({ error: 'In das Trainer-Scouting können keine Spielerinnen verschoben werden.' }, { status: 400 })
+      }
       const taken = await prisma.player.findMany({
         where: { teamId: targetTeam.id, jerseyNumber: { not: null } },
         select: { jerseyNumber: true },

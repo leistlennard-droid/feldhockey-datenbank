@@ -27,7 +27,7 @@ export default async function NewTestDayPage() {
         Ganze Mannschaft auf einmal: Team &amp; Datum wählen, Werte ins Raster eintragen.
       </p>
       <TestDayForm
-        teams={teams.map((t) => ({ id: t.id, label: teamLabel(t, { withName: true }) }))}
+        teams={teams.filter((t) => t.kind === 'PLAYERS').map((t) => ({ id: t.id, label: teamLabel(t, { withName: true }) }))}
         players={players.map((p) => ({ id: p.id, name: `${p.firstName} ${p.lastName}`, teamId: p.teamId }))}
         defaultTeamId={selected ?? ''}
       />

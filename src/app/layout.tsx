@@ -44,7 +44,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const selected = teams.find((t) => t.id === selectedId)
   const subtitle = selected
     ? teamLabel(selected, { withName: true })
-    : `Alle Mannschaften · ${teams.length}`
+    : `Alle Mannschaften · ${teams.filter((t) => t.kind === 'PLAYERS').length}`
 
   return (
     <html lang="de" data-theme={theme}>

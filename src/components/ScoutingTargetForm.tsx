@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { POSITIONS, SCOUTING_TIERS, SCOUTING_PRIORITIES } from '@/lib/labels'
+import { COACH_ROLES, POSITIONS, SCOUTING_TIERS, SCOUTING_PRIORITIES } from '@/lib/labels'
 
 const STATUS = [
   ['OBSERVING', 'Beobachten'],
@@ -31,18 +31,31 @@ export type ScoutingInitial = {
   strengths: string // Komma-getrennt
   weaknesses: string
   notes: string
+  coachRole: string
+  license: string
+  targetTeam: string
+  availableFrom: string // yyyy-mm-dd | ''
+  contact: string
+  experience: string
+  conditions: string
 }
+
+const LICENSES = ['C-Lizenz', 'B-Lizenz', 'A-Lizenz', 'Diplom-Trainer/in']
 
 export function ScoutingTargetForm({
   initial,
   onDone,
   teams,
   defaultTeamId,
+  staff = false,
+  squads = [],
 }: {
   initial?: ScoutingInitial
   onDone?: () => void
   teams: ScoutingTeamOption[]
   defaultTeamId?: string | null
+  staff?: boolean // Trainerkandidat statt Spielerin
+  squads?: string[] // Vorschläge für „Vorgesehen für“
 }) {
   const router = useRouter()
   const isEdit = !!initial
@@ -68,6 +81,13 @@ export function ScoutingTargetForm({
     strengths: initial?.strengths ?? '',
     weaknesses: initial?.weaknesses ?? '',
     notes: initial?.notes ?? '',
+    coachRole: initial?.coachRole ?? '',
+    license: initial?.license ?? '',
+    targetTeam: initial?.targetTeam ?? '',
+    availableFrom: initial?.availableFrom ?? '',
+    contact: initial?.contact ?? '',
+    experience: initial?.experience ?? '',
+    conditions: initial?.conditions ?? '',
   })
 
   function set(k: keyof typeof f, v: string) {
@@ -96,6 +116,17 @@ export function ScoutingTargetForm({
       strengths: f.strengths.split(',').map((s) => s.trim()).filter(Boolean),
       weaknesses: f.weaknesses.split(',').map((s) => s.trim()).filter(Boolean),
       notes: f.notes || null,
+      ...(staff
+        ? {
+            coachRole: f.coachRole || null,
+            license: f.license || null,
+            targetTeam: f.targetTeam || null,
+            availableFrom: f.availableFrom || null,
+            contact: f.contact || null,
+            experience: f.experience || null,
+            conditions: f.conditions || null,
+          }
+        : {}),
     }
     const res = await fetch(isEdit ? `/api/scouting/${initial!.id}` : '/api/scouting', {
       method: isEdit ? 'PATCH' : 'POST',
@@ -110,6 +141,8 @@ export function ScoutingTargetForm({
           firstName: '', lastName: '', birthDate: '', position: 'MID', currentClub: '',
           status: 'OBSERVING', fitScore: '', tier: '', priority: '2',
           strengths: '', weaknesses: '', notes: '',
+          coachRole: '', license: '', targetTeam: '', availableFrom: '',
+          contact: '', experience: '', conditions: '',
         })
       }
       router.refresh()
@@ -122,7 +155,7 @@ export function ScoutingTargetForm({
   return (
     <form onSubmit={submit} className="space-y-2 border border-border-tertiary rounded-md p-3 bg-bg-secondary">
       {error && <p className="text-sm text-danger-text">{error}</p>}
-      <div>
+      <div className={staff && teams.length === 1 && f.teamId ? 'hidden' : ''}>
         <label className="label">Mannschaft *</label>
         <select
           className={`select ${!f.teamId ? 'border-warn' : ''}`}
@@ -135,7 +168,7 @@ export function ScoutingTargetForm({
           </option>
           {teams.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
         </select>
-        <p className="text-[11px] text-ink-tertiary mt-1">Für welche Mannschaft wird diese Spielerin gescoutet?</p>
+        <p className="text-[11px] text-ink-tertiary mt-1">{staff ? 'In welcher Trainer-Liste steht dieser Eintrag?' : 'Für welche Mannschaft wird diese Spielerin gescoutet?'}</p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
         <div>
@@ -150,16 +183,48 @@ export function ScoutingTargetForm({
           <label className="label">Geburtsdatum</label>
           <input type="date" className="input" value={f.birthDate} onChange={(e) => set('birthDate', e.target.value)} />
         </div>
-        <div>
-          <label className="label">Position *</label>
-          <select className="select" value={f.position} onChange={(e) => set('position', e.target.value)}>
-            {POSITIONS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-          </select>
-        </div>
+        {staff ? (
+          <div>
+            <label className="label">Rolle *</label>
+            <select className="select" required value={f.coachRole} onChange={(e) => set('coachRole', e.target.value)}>
+              <option value="" disabled>— Rolle wählen —</option>
+              {COACH_ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </div>
+        ) : (
+          <div>
+            <label className="label">Position *</label>
+            <select className="select" value={f.position} onChange={(e) => set('position', e.target.value)}>
+              {POSITIONS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+            </select>
+          </div>
+        )}
         <div>
           <label className="label">Aktueller Verein *</label>
-          <input className="input" required value={f.currentClub} onChange={(e) => set('currentClub', e.target.value)} />
+          <input className="input" required placeholder={staff ? 'oder „ohne Verein“' : undefined} value={f.currentClub} onChange={(e) => set('currentClub', e.target.value)} />
         </div>
+        {staff && (
+          <>
+            <div>
+              <label className="label">Lizenz</label>
+              <input className="input" list="coach-licenses" value={f.license} onChange={(e) => set('license', e.target.value)} />
+              <datalist id="coach-licenses">{LICENSES.map((l) => <option key={l} value={l} />)}</datalist>
+            </div>
+            <div>
+              <label className="label">Vorgesehen für</label>
+              <input className="input" list="coach-squads" placeholder="z.B. Damen 1" value={f.targetTeam} onChange={(e) => set('targetTeam', e.target.value)} />
+              <datalist id="coach-squads">{squads.map((l) => <option key={l} value={l} />)}</datalist>
+            </div>
+            <div>
+              <label className="label">Verfügbar ab</label>
+              <input type="date" className="input" value={f.availableFrom} onChange={(e) => set('availableFrom', e.target.value)} />
+            </div>
+            <div>
+              <label className="label">Kontakt</label>
+              <input className="input" placeholder="Telefon oder E-Mail" value={f.contact} onChange={(e) => set('contact', e.target.value)} />
+            </div>
+          </>
+        )}
         <div>
           <label className="label">Status</label>
           <select className="select" value={f.status} onChange={(e) => set('status', e.target.value)}>
@@ -184,13 +249,25 @@ export function ScoutingTargetForm({
           </select>
         </div>
       </div>
+      {staff && (
+        <>
+          <div>
+            <label className="label">Bisherige Stationen</label>
+            <textarea className="textarea" rows={2} placeholder="Verein, Mannschaft, Zeitraum, Erfolge" value={f.experience} onChange={(e) => set('experience', e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Rahmenbedingungen</label>
+            <textarea className="textarea" rows={2} placeholder="Umfang, Gehaltsvorstellung, Vertragslage" value={f.conditions} onChange={(e) => set('conditions', e.target.value)} />
+          </div>
+        </>
+      )}
       <div>
         <label className="label">Stärken (Komma-getrennt)</label>
-        <input className="input" placeholder="Antritt, 1-gg-1, Pressing-Resistenz" value={f.strengths} onChange={(e) => set('strengths', e.target.value)} />
+        <input className="input" placeholder={staff ? 'Trainingsplanung, Umgang mit jungen Spielerinnen' : 'Antritt, 1-gg-1, Pressing-Resistenz'} value={f.strengths} onChange={(e) => set('strengths', e.target.value)} />
       </div>
       <div>
         <label className="label">Entwicklungsfelder (Komma-getrennt)</label>
-        <input className="input" placeholder="Defensivverhalten" value={f.weaknesses} onChange={(e) => set('weaknesses', e.target.value)} />
+        <input className="input" placeholder={staff ? 'Erfahrung im Leistungsbereich' : 'Defensivverhalten'} value={f.weaknesses} onChange={(e) => set('weaknesses', e.target.value)} />
       </div>
       <div>
         <label className="label">Notizen</label>
