@@ -8,12 +8,26 @@ import { expectedAt, loadSessions, partOf, surveyPlayerSelect, surveyTeamSelect,
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
+// Der Zeitplaner in Supabase hat einen eigenen Schlüssel, der nur im dortigen Vault liegt.
+async function isAuthorized(req: Request): Promise<boolean> {
+  const token = req.headers.get('authorization')?.match(/^Bearer (.+)$/)?.[1]
+  if (!token) return false
+  if (process.env.CRON_SECRET && token === process.env.CRON_SECRET) return true
+  try {
+    const rows = await prisma.$queryRaw<unknown[]>`
+      select 1 from vault.decrypted_secrets where name = 'hub_reminder_secret' and decrypted_secret = ${token}`
+    return rows.length > 0
+  } catch {
+    return false // kein Vault (z. B. lokale Datenbank)
+  }
+}
+
 // Erinnerung an offene Fragebögen: 8:00 Befinden, 22:15 Training/Spiel (deutsche Zeit).
-// Vercel plant in UTC, deshalb steht jede Uhrzeit für Sommer- und Winterzeit im Plan
-// (vercel.json); nur der Aufruf in der richtigen deutschen Stunde verschickt etwas.
+// Ausgelöst von pg_cron in Supabase (prisma/scripts/erinnerungen-zeitplan.mjs). Der Plan
+// läuft in UTC und enthält jede Uhrzeit für Sommer- und Winterzeit; nur der Aufruf in der
+// richtigen deutschen Stunde verschickt etwas.
 export async function GET(req: Request) {
-  const secret = process.env.CRON_SECRET
-  if (secret && req.headers.get('authorization') !== `Bearer ${secret}`) {
+  if (!(await isAuthorized(req))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
   const now = berlinNow()

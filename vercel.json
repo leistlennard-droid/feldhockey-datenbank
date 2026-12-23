@@ -1,10 +1,6 @@
 {
   "regions": ["dub1"],
   "crons": [
-    { "path": "/api/cron/daily", "schedule": "0 6 * * *" },
-    { "path": "/api/cron/reminders", "schedule": "0 6 * * *" },
-    { "path": "/api/cron/reminders", "schedule": "0 7 * * *" },
-    { "path": "/api/cron/reminders", "schedule": "15 20 * * *" },
-    { "path": "/api/cron/reminders", "schedule": "15 21 * * *" }
+    { "path": "/api/cron/daily", "schedule": "0 6 * * *" }
   ]
 }
