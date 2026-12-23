@@ -3,16 +3,17 @@
 
 export const CONSENT_VERSION = 1
 
-// Alle Skalen 1–5, 5 = gut (Reihenfolge = Reihenfolge im Fragebogen)
+// Standardskalen zum Befinden, 1–5, 5 = gut. Wortlaut und Reihenfolge der Fragen je
+// Mannschaft: lib/surveyQuestions.ts. Nicht gestellte Fragen sind null.
 export const WELLNESS_ITEMS = [
-  { key: 'sleep', label: 'Schlaf', question: 'Wie hast du geschlafen?', low: 'sehr schlecht', high: 'sehr gut' },
-  { key: 'fatigue', label: 'Frische', question: 'Wie fit fühlst du dich?', low: 'völlig müde', high: 'topfit' },
-  { key: 'soreness', label: 'Muskeln', question: 'Wie fühlen sich deine Muskeln an?', low: 'starker Muskelkater', high: 'ganz locker' },
-  { key: 'stress', label: 'Stress', question: 'Wie gestresst bist du?', low: 'sehr gestresst', high: 'ganz entspannt' },
-  { key: 'mood', label: 'Stimmung', question: 'Wie ist deine Stimmung?', low: 'sehr schlecht', high: 'sehr gut' },
+  { key: 'sleep', label: 'Schlaf' },
+  { key: 'fatigue', label: 'Frische' },
+  { key: 'soreness', label: 'Muskeln' },
+  { key: 'stress', label: 'Stress' },
+  { key: 'mood', label: 'Stimmung' },
 ] as const
 export type WellnessKey = (typeof WELLNESS_ITEMS)[number]['key']
-export type WellnessValues = Record<WellnessKey, number>
+export type WellnessValues = Record<WellnessKey, number | null>
 
 export const RPE_LABELS = [
   'gar nicht anstrengend', 'sehr leicht', 'leicht', 'mäßig', 'etwas anstrengend', 'anstrengend',
@@ -60,8 +61,11 @@ export function minutesBetween(start: string | null, end: string | null): number
 }
 
 // ---------- Auswertung ----------
-export const wellnessScore = (w: WellnessValues): number =>
-  WELLNESS_ITEMS.reduce((s, i) => s + w[i.key], 0) / WELLNESS_ITEMS.length
+// Schnitt der beantworteten Standardskalen (null = keine beantwortet)
+export function wellnessScore(w: WellnessValues, keys: readonly WellnessKey[] = WELLNESS_ITEMS.map((i) => i.key)): number | null {
+  const v = keys.map((k) => w[k]).filter((x): x is number => x != null)
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null
+}
 
 export const loadOf = (f: { rpe: number | null; minutes: number | null }): number | null =>
   f.rpe != null && f.minutes != null ? f.rpe * f.minutes : null
@@ -70,13 +74,15 @@ const MIN_HISTORY = 10
 
 // Hinweise zu einem Eintrag: Einzelwert 1 oder deutlich unter dem eigenen Durchschnitt
 // (mind. 10 frühere Einträge; mehr als 1,5 Standardabweichungen und mind. 0,5 Punkte darunter).
+// Verglichen wird nur mit Einträgen, in denen dieselben Fragen beantwortet sind.
 export function wellnessAlerts(entry: WellnessValues, earlier: WellnessValues[]): string[] {
   const out: string[] = WELLNESS_ITEMS.filter((i) => entry[i.key] === 1).map((i) => `${i.label} 1 von 5`)
-  if (earlier.length >= MIN_HISTORY) {
-    const scores = earlier.map(wellnessScore)
+  const keys = WELLNESS_ITEMS.map((i) => i.key).filter((k) => entry[k] != null)
+  const now = wellnessScore(entry, keys)
+  const scores = earlier.filter((e) => keys.every((k) => e[k] != null)).map((e) => wellnessScore(e, keys)!)
+  if (now != null && scores.length >= MIN_HISTORY) {
     const mean = scores.reduce((a, b) => a + b, 0) / scores.length
     const sd = Math.sqrt(scores.reduce((a, b) => a + (b - mean) ** 2, 0) / scores.length)
-    const now = wellnessScore(entry)
     if (mean - now >= Math.max(0.5, 1.5 * sd)) {
       out.push(`Gesamt ${fmt1(now)}, sonst im Schnitt ${fmt1(mean)}`)
     }

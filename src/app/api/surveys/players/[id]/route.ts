@@ -4,6 +4,8 @@ import { prisma } from '@/lib/prisma'
 import { apiErrorMessage } from '@/lib/apiError'
 import { getSession } from '@/lib/session'
 import { denySurveyPlayer, newToken, withdrawOps } from '@/lib/surveyData'
+import { playerTeamIds } from '@/lib/playerTeams'
+import { questionsToAgree } from '@/lib/surveyQuestions'
 
 const Schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('create') }),
@@ -11,6 +13,7 @@ const Schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('lock'), locked: z.boolean() }),
   z.object({ action: z.literal('withdraw') }), // Widerruf über das Trainerteam (z.B. durch Eltern)
   z.object({ action: z.literal('guardian'), confirmed: z.boolean() }),
+  z.object({ action: z.literal('guardianQuestions') }), // Eltern haben auch den neuen Fragen zugestimmt
 ])
 
 // Persönlichen Link verwalten und das Elternformular abhaken
@@ -34,11 +37,18 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     } else if (d.action === 'lock') {
       await prisma.surveyAccess.update({ where: { playerId }, data: { locked: d.locked } })
     } else {
+      // Das Formular nennt alle aktuellen Fragen der Mannschaften
+      const player = await prisma.player.findUniqueOrThrow({ where: { id: playerId }, select: { teamId: true, extraTeamIds: true } })
+      const teams = await prisma.team.findMany({ where: { id: { in: playerTeamIds(player) } }, select: { surveyQuestions: true, archived: true } })
+      const given = {
+        guardianConsentAt: new Date(), guardianConsentBy: getSession()?.name ?? null,
+        guardianQuestions: questionsToAgree(teams).map((q) => q.key),
+      }
       await prisma.surveyAccess.update({
         where: { playerId },
-        data: d.confirmed
-          ? { guardianConsentAt: new Date(), guardianConsentBy: getSession()?.name ?? null }
-          : { guardianConsentAt: null, guardianConsentBy: null },
+        data: d.action === 'guardianQuestions' || d.confirmed
+          ? given
+          : { guardianConsentAt: null, guardianConsentBy: null, guardianQuestions: [] },
       })
     }
     return NextResponse.json({ ok: true })

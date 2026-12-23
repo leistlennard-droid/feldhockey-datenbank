@@ -7,6 +7,7 @@ import type { Participation } from '@/lib/survey'
 
 type Row = {
   id: string; name: string; firstName: string; status: Participation; statusLabel: string
+  newForParents: string[] // eigene Fragen, die das Elternformular noch nicht abdeckt
   minor: boolean; guardian: string | null; locked: boolean; push: boolean; url: string | null
 }
 const PILL: Partial<Record<Participation, string>> = { ACTIVE: 'pill-success', WAITING: 'pill-warn', GUARDIAN: 'pill-warn' }
@@ -63,6 +64,14 @@ export function SurveyPlayers({ teamId, rows }: { teamId: string; rows: Row[] })
                   onChange={(e) => act(r, { action: 'guardian', confirmed: e.target.checked })} />
                 Elternformular liegt vor
               </label>
+            )}
+            {r.minor && r.newForParents.length > 0 && r.status === 'ACTIVE' && (
+              <button type="button" className="btn text-xs" disabled={busy} title={r.newForParents.join('\n')}
+                onClick={() => {
+                  if (confirm(`Haben die Eltern von ${r.name} auch diesen Fragen zugestimmt?\n\n${r.newForParents.join('\n')}`)) act(r, { action: 'guardianQuestions' })
+                }}>
+                Eltern: {r.newForParents.length} neue {r.newForParents.length === 1 ? 'Frage' : 'Fragen'}
+              </button>
             )}
             <span className={`pill ${PILL[r.status] ?? ''}`}>{r.statusLabel}</span>
             {r.url && !r.locked && <button type="button" className="btn text-xs w-32" onClick={() => copy(r)}>{copied === r.id ? '✓ Kopiert' : 'Link kopieren'}</button>}

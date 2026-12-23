@@ -61,7 +61,7 @@ export async function GET(req: Request) {
   )
   const open = active.filter((p) => sessions.some((s) => expectedAt(p, s) && !done.has(`${p.id}|${s.id}`)))
   const sent = await notifyPlayers(open, {
-    title: 'Wie war es heute?', body: 'Drei kurze Fragen, offen bis morgen um 12 Uhr.', tag: 'survey-session',
+    title: 'Wie war es heute?', body: 'Dein kurzer Fragebogen ist offen bis morgen um 12 Uhr.', tag: 'survey-session',
   })
   return NextResponse.json({ kind, open: open.length, sent })
 }
