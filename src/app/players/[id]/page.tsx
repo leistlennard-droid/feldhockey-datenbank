@@ -40,6 +40,9 @@ import { PlayerInjuryAction } from '@/components/PlayerInjuryAction'
 import { RememberPlayer } from '@/components/CommandPalette'
 import { trendDirection, trendArrow, trendClass } from '@/lib/metrics'
 import { getPerms } from '@/lib/permissions'
+import { canAccessTeam, getSession } from '@/lib/session'
+import { playerTeamIds } from '@/lib/playerTeams'
+import { PlayerSurveyCard } from '@/components/PlayerSurveyCard'
 import { cornerRolesInclude, loadCornerJobs, toRoleViews } from '@/lib/corner'
 import { PlayerCornerRoles } from '@/components/PlayerCornerRoles'
 
@@ -98,6 +101,9 @@ export default async function PlayerPage({
     },
   })
   if (!player) notFound()
+  // Profil nur für Personen mit Zugriff auf eine Mannschaft des Spielers
+  const session = getSession()
+  if (!playerTeamIds(player).some((id) => canAccessTeam(session, id))) notFound()
 
   const availabilityRows: AvailabilityRow[] = player.availabilities.map((a) => ({
     id: a.id,
@@ -453,6 +459,7 @@ export default async function PlayerPage({
 
       {tab === 'gesundheit' && (
         <>
+          {perms.FRAGEBOGEN.view && <PlayerSurveyCard playerId={player.id} medical={medical} />}
           {editable ? (
             <div className="card mb-4">
               <h3 className="section-title">{medical ? 'Ausfälle & Verletzungen' : 'Ausfälle & Reha-Status'}</h3>

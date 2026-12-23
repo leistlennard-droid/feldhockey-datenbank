@@ -29,7 +29,7 @@ export default async function TeamsPage() {
         <div className="flex-1 text-sm">
           <div className="font-medium">Daten-Backup</div>
           <div className="text-ink-secondary text-xs">
-            Vollständige Sicherung aller Daten als JSON. Automatisches Tages-Backup
+            Sicherung aller Daten als JSON, ohne die Antworten aus den Fragebögen. Automatisches Tages-Backup
             läuft zusätzlich (falls Supabase-Storage konfiguriert).
           </div>
         </div>

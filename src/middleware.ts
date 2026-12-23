@@ -1,15 +1,23 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
-import { AUTH_COOKIE, authPassword, readTokenEdge } from '@/lib/auth'
+import { AUTH_COOKIE, authPassword, PLAYER_AREA_HEADER, readTokenEdge } from '@/lib/auth'
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 // Schützt die gesamte App, sobald APP_PASSWORD gesetzt ist.
 export async function middleware(req: NextRequest) {
+  const { pathname } = req.nextUrl
+  // Persönliche Fragebogen-Links der Spieler: kein Login, der Token in der Adresse wird
+  // in der Seite bzw. API geprüft. Der Kopf sagt dem Layout, dass hier kein Menü hingehört.
+  if (pathname.startsWith('/f/') || pathname.startsWith('/api/f/')) {
+    const headers = new Headers(req.headers)
+    headers.set(PLAYER_AREA_HEADER, '1')
+    return NextResponse.next({ request: { headers } })
+  }
+
   const pw = authPassword()
   if (!pw) return NextResponse.next() // kein Passwort konfiguriert → offen (z.B. lokal)
 
-  const { pathname } = req.nextUrl
   // Login-Flow, Cron (eigener CRON_SECRET-Schutz) & PWA-/statische Dateien durchlassen
   if (
     pathname === '/login' ||

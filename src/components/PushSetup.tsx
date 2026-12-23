@@ -1,17 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-
-const VAPID = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ''
-
-function urlBase64ToUint8Array(base64String: string): Uint8Array {
-  const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
-  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
-  const raw = atob(base64)
-  const arr = new Uint8Array(raw.length)
-  for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i)
-  return arr
-}
+import { urlBase64ToUint8Array, VAPID_PUBLIC as VAPID } from '@/lib/vapidKey'
 
 type State = 'hidden' | 'ios-install' | 'enable' | 'busy' | 'done' | 'error'
 

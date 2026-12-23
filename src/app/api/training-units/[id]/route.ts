@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server'
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { apiErrorMessage } from '@/lib/apiError'
 import { denyTeamRecord } from '@/lib/access'
+import { berlinNow, dayToDate } from '@/lib/survey'
 
 export const runtime = 'nodejs'
 
@@ -42,6 +44,16 @@ export async function DELETE(_: Request, { params }: { params: { id: string } })
   const denied = await denyTeamRecord('trainingUnit', params.id)
   if (denied) return denied
   try {
+    // Termin aus festen Trainingszeiten: leeren und als ausgefallen merken, sonst würde
+    // ihn der nächste Abgleich wieder anlegen.
+    const auto = await prisma.trainingUnit.updateMany({
+      where: { id: params.id, autoKey: { not: null }, date: { gte: dayToDate(berlinNow().day) } },
+      data: {
+        cancelled: true, seasonPlanId: null, phaseId: null, focus: null, content: null, load: null,
+        notes: null, blocks: Prisma.DbNull,
+      },
+    })
+    if (auto.count) return NextResponse.json({ ok: true })
     await prisma.trainingUnit.delete({ where: { id: params.id } })
     return NextResponse.json({ ok: true })
   } catch (e: any) {

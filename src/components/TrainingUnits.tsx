@@ -18,6 +18,7 @@ export type SUnit = {
   na: number | null
   notes: string
   blocks: UnitBlock[]
+  cancelled?: boolean
 }
 
 export function TrainingUnits({
@@ -111,7 +112,7 @@ export function TrainingUnits({
                 {list.map((u) => (
                   <tr key={u.id}>
                     <td className="whitespace-nowrap">{u.dateLabel}</td>
-                    <td className="font-medium">{u.focus || '—'}</td>
+                    <td className="font-medium">{u.focus || '—'}{u.cancelled && <span className="pill pill-warn ml-2">fällt aus</span>}</td>
                     <td className="text-ink-secondary">{u.content || '—'}</td>
                     <td className="text-ink-secondary text-xs">{u.phaseLabel ?? '—'}</td>
                     <td className="text-right">{u.load ?? '—'}</td>

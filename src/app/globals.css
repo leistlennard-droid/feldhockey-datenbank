@@ -133,6 +133,12 @@ body {
   overflow-x: hidden;
 }
 
+/* Platz für die Menüleiste links (SideNav): schmal, oder breit wenn festgestellt */
+@media screen and (min-width: 1024px) {
+  body.with-sidebar { padding-left: 4rem; transition: padding-left 0.2s ease-out; }
+  :root[data-sidebar='pinned'] body.with-sidebar { padding-left: 15rem; }
+}
+
 /* horizontale Scroll-Leiste optisch ausblenden (Mobil-Navi etc.) */
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }

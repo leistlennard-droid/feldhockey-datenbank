@@ -57,7 +57,7 @@ const I = {
   ),
 }
 
-function Icon({ children }: { children: ReactNode }) {
+export function Icon({ children }: { children: ReactNode }) {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -95,6 +95,7 @@ export function groups(isAdmin: boolean): Group[] {
       label: 'Leistung',
       icon: I.performance,
       items: [
+        { href: '/befinden', label: 'Befinden & Belastung', hint: 'Fragebögen der Spieler' },
         { href: '/athletic', label: 'Athletik', hint: 'Testbatterie & Ergebnisse' },
         { href: '/development', label: 'Entwicklung', hint: 'Verläufe & Fortschritt' },
         { href: '/compare', label: 'Vergleich', hint: 'Zwei Spielerinnen nebeneinander' },
@@ -128,7 +129,7 @@ export const AREA_DOT: Record<string, string> = {
   trainer: 'bg-area-trainer',
   admin: 'bg-area-verwaltung',
 }
-const AREA_TEXT: Record<string, string> = {
+export const AREA_TEXT: Record<string, string> = {
   heute: 'text-area-heute',
   kader: 'text-area-kader',
   training: 'text-area-training',
@@ -144,98 +145,21 @@ function isActiveHref(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(href + '/')
 }
 
-function useGroups(isAdmin: boolean, hiddenHrefs: string[]) {
+export function useGroups(isAdmin: boolean, hiddenHrefs: string[]) {
   const hide = new Set(hiddenHrefs)
   return groups(isAdmin)
     .map((g) => ({ ...g, items: g.items.filter((it) => !hide.has(it.href)) }))
     .filter((g) => g.items.length > 0)
 }
 
-function activeItemHref(pathname: string, items: Item[]): string | null {
+export function activeItemHref(pathname: string, items: Item[]): string | null {
   // längster Treffer gewinnt (/training/uebungen vor /training)
   const hits = items.filter((it) => !it.external && isActiveHref(pathname, it.href))
   hits.sort((a, b) => b.href.length - a.href.length)
   return hits[0]?.href ?? null
 }
 
-type NavProps = { isAdmin?: boolean; userName?: string | null; hiddenHrefs?: string[] }
-
-// Desktop: horizontale Navigation mit Aktiv-Markierung und Ausklapp-Menüs
-export function MainNav({ isAdmin = false, userName = null, hiddenHrefs = [] }: NavProps) {
-  const pathname = usePathname() ?? '/'
-  const [open, setOpen] = useState<string | null>(null)
-  const GROUPS = useGroups(isAdmin, hiddenHrefs)
-
-  useEffect(() => setOpen(null), [pathname])
-
-  return (
-    <nav className="hidden lg:flex items-center gap-0.5 text-sm" aria-label="Hauptnavigation">
-      {GROUPS.map((g) => {
-        const activeHref = activeItemHref(pathname, g.items)
-        const active = !!activeHref
-        const base = `whitespace-nowrap px-2 xl:px-3 h-9 inline-flex items-center gap-1 rounded-lg transition-colors ${
-          active ? 'bg-bg-secondary text-ink-primary' : 'text-ink-secondary hover:text-ink-primary hover:bg-bg-secondary/60'
-        }`
-        const dot = active ? <span className={`w-1.5 h-1.5 rounded-full ${AREA_DOT[g.key]}`} aria-hidden="true" /> : null
-        if (g.items.length === 1) {
-          const it = g.items[0]
-          return (
-            <Link key={g.key} href={it.href} className={base} aria-current={active ? 'page' : undefined}>
-              {dot}
-              {g.label}
-            </Link>
-          )
-        }
-        const isOpen = open === g.key
-        return (
-          <div
-            key={g.key}
-            className="relative"
-            onMouseEnter={() => setOpen(g.key)}
-            onMouseLeave={() => setOpen((cur) => (cur === g.key ? null : cur))}
-          >
-            <button
-              type="button"
-              className={base}
-              onClick={() => setOpen(isOpen ? null : g.key)}
-              aria-expanded={isOpen}
-            >
-              {dot}
-              {g.key === 'admin' && userName ? userName : g.label}
-              <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" className="opacity-60">
-                <path d="M3 4.5l3 3 3-3" />
-              </svg>
-            </button>
-            {isOpen && (
-              // top-full + pt-1 = lückenlose Hover-Brücke (kein Schließen beim Rübergehen)
-              <div className={`absolute top-full pt-1.5 z-40 ${g.key === 'admin' ? 'right-0' : 'left-0'}`}>
-                <div className="menu-panel min-w-[240px]">
-                  {g.items.map((it) =>
-                    it.external ? (
-                      <a key={it.href} href={it.href} className="menu-item text-ink-secondary">
-                        {it.label}
-                      </a>
-                    ) : (
-                      <Link
-                        key={it.href}
-                        href={it.href}
-                        className={`menu-item ${activeHref === it.href ? 'bg-bg-secondary' : ''}`}
-                      >
-                        <div className={activeHref === it.href ? 'text-accent-light font-medium' : ''}>{it.label}</div>
-                        {it.hint && <div className="text-[11px] text-ink-tertiary">{it.hint}</div>}
-                      </Link>
-                    ),
-                  )}
-                  {g.key === 'admin' && <ThemeSwitch className="border-t border-border-tertiary mt-1 pt-1" />}
-                </div>
-              </div>
-            )}
-          </div>
-        )
-      })}
-    </nav>
-  )
-}
+export type NavProps = { isAdmin?: boolean; userName?: string | null; hiddenHrefs?: string[] }
 
 // Mobil: feste Tab-Leiste unten (daumenfreundlich). Bereiche mit mehreren
 // Seiten öffnen ein Auswahl-Blatt.

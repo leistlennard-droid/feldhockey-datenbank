@@ -5,6 +5,7 @@ import type { Session, Role } from '@/lib/session'
 // Bausteine des Dashboards „Heute“. Reihenfolge hier = Standard-Reihenfolge.
 export const WIDGETS = [
   { key: 'ausfaelle', label: 'Ausfälle & Rückkehr', desc: 'Verletzte und Kranke mit Rückkehrdatum, überfällige zuerst' },
+  { key: 'befinden', label: 'Befinden & Belastung', desc: 'Auffällige Werte und Schmerzmeldungen aus den Fragebögen' },
   { key: 'woche', label: 'Diese Woche', desc: 'Trainings, Spiele, Abwesenheiten der nächsten 7 Tage' },
   { key: 'zuklaeren', label: 'Zu klären', desc: 'Spielerinnen mit Fahne und Notiz' },
   { key: 'aufgaben', label: 'Aufgaben', desc: 'Eigene und zugewiesene Aufgaben' },
@@ -22,9 +23,9 @@ const ALL_KEYS = WIDGETS.map((w) => w.key) as WidgetKey[]
 
 // Vorlagen je Rolle (was beim ersten Öffnen sichtbar ist)
 const ROLE_VISIBLE: Record<Role, WidgetKey[]> = {
-  ADMIN: ['ausfaelle', 'woche', 'zuklaeren', 'aufgaben', 'pinnwand', 'gespraeche', 'athletik', 'scouting', 'geburtstage'],
-  COACH: ['ausfaelle', 'woche', 'zuklaeren', 'aufgaben', 'pinnwand', 'gespraeche', 'athletik', 'geburtstage'],
-  PHYSIO: ['ausfaelle', 'woche', 'aufgaben', 'pinnwand', 'athletik'],
+  ADMIN: ['ausfaelle', 'befinden', 'woche', 'zuklaeren', 'aufgaben', 'pinnwand', 'gespraeche', 'athletik', 'scouting', 'geburtstage'],
+  COACH: ['ausfaelle', 'befinden', 'woche', 'zuklaeren', 'aufgaben', 'pinnwand', 'gespraeche', 'athletik', 'geburtstage'],
+  PHYSIO: ['ausfaelle', 'befinden', 'woche', 'aufgaben', 'pinnwand', 'athletik'],
   VIEWER: ['ausfaelle', 'woche', 'geburtstage'],
 }
 

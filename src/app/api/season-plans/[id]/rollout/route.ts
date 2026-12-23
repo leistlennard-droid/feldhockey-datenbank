@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { apiErrorMessage } from '@/lib/apiError'
 import { denyTeamRecord } from '@/lib/access'
+import { findEmptyAutoUnit } from '@/lib/trainingTimes'
 
 export const runtime = 'nodejs'
 
@@ -46,19 +47,20 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       if (dup) { skipped++; continue }
 
       const phase = plan.phases.find((p) => d >= p.startDate && d <= p.endDate)
-      await prisma.trainingUnit.create({
-        data: {
-          seasonPlanId: plan.id,
-          phaseId: phase?.id ?? null,
-          teamId: plan.teamId,
-          subTeam: plan.subTeam,
-          trainingGroup: plan.trainingGroup,
-          date: d,
-          focus: s.label,
-          load: s.load ?? null,
-          content: s.focus || null,
-        },
-      })
+      const data = {
+        seasonPlanId: plan.id,
+        phaseId: phase?.id ?? null,
+        teamId: plan.teamId,
+        subTeam: plan.subTeam,
+        trainingGroup: plan.trainingGroup,
+        date: d,
+        focus: s.label,
+        load: s.load ?? null,
+        content: s.focus || null,
+      }
+      const emptyId = await findEmptyAutoUnit(plan.teamId, d)
+      if (emptyId) await prisma.trainingUnit.update({ where: { id: emptyId }, data })
+      else await prisma.trainingUnit.create({ data })
       created++
     }
     return NextResponse.json({ created, skipped })

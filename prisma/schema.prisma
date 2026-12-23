@@ -35,6 +35,12 @@ model Team {
   showCoachScore    Boolean @default(true)
   // Wechselplan-Modul (festes 4×15-Raster) für dieses Team freigeschaltet
   substitutionPlanEnabled Boolean @default(false)
+  // Fragebögen der Spieler (lib/survey.ts): beide Schalter sind am Anfang aus
+  wellnessEnabled         Boolean @default(false)
+  wellnessDays            Int[]   @default([]) // 1 = Montag … 7 = Sonntag
+  sessionFeedbackEnabled  Boolean @default(false) // nach Training und Spiel
+  // Feste Trainingszeiten: [{ id, weekday: 1..7, start: "19:00", end: "20:30" }]
+  trainingTimes           Json?
   createdAt  DateTime   @default(now())
   updatedAt  DateTime   @updatedAt
 
@@ -78,6 +84,9 @@ model Lineup {
 
   team             Team?             @relation(fields: [teamId], references: [id], onDelete: SetNull)
   substitutionPlan SubstitutionPlan?
+  // Fragebogen nach dem Spiel: null = wie Mannschaft, true/false = einzeln umgestellt
+  feedback         Boolean?
+  sessionFeedbacks SessionFeedback[]
 
   @@index([teamId, date])
   @@map("lineups")
@@ -278,6 +287,9 @@ model Player {
   availabilities   Availability[]
   cornerRoles      PlayerCornerRole[]
   teamMemberships  TeamMembership[]
+  surveyAccess     SurveyAccess?
+  wellnessEntries  WellnessEntry[]
+  sessionFeedbacks SessionFeedback[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -893,6 +905,7 @@ model PushSubscription {
   p256dh    String
   auth      String
   userId    String?  // angemeldeter Nutzer beim Abonnieren (für Team-Filter der Push)
+  playerId  String?  // Gerät eines Spielers (persönlicher Fragebogen-Link), nur Fragebogen-Erinnerungen
   createdAt DateTime @default(now())
 
   @@map("push_subscriptions")
@@ -967,8 +980,15 @@ model TrainingUnit {
   content       String?
   blocks        Json?    // [{ part:'Aufwärmen|Hauptteil|Ausklang|…', title, desc, minutes }]
   notes         String?
+  startTime     String?  // "19:00"
+  endTime       String?  // "20:30"
+  cancelled     Boolean  @default(false) // fällt aus
+  feedback      Boolean? // Fragebogen: null = wie Mannschaft, true/false = einzeln umgestellt
+  autoKey       String?  // aus festen Trainingszeiten angelegt (lib/trainingTimes.ts)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @default(now()) @updatedAt
+
+  sessionFeedbacks SessionFeedback[]
 
   plan  SeasonPlan? @relation(fields: [seasonPlanId], references: [id], onDelete: SetNull)
   phase PlanPhase?  @relation(fields: [phaseId], references: [id], onDelete: SetNull)
@@ -1024,4 +1044,78 @@ model CoachTodo {
 
   @@index([done, dueDate])
   @@map("coach_todos")
+}
+
+// ============================================================
+// FRAGEBÖGEN — Befinden und Rückmeldung nach Training/Spiel.
+// Gesundheitsdaten: Zugriff nur über lib/survey*.ts und den Bereich FRAGEBOGEN,
+// Schmerzdetails (painRegion/painNote) nur mit canMedical().
+// ============================================================
+
+// Persönlicher Link + Einwilligung je Spieler
+model SurveyAccess {
+  playerId          String    @id
+  token             String    @unique
+  locked            Boolean   @default(false)
+  consentAt         DateTime? // null = (noch) keine Einwilligung
+  consentVersion    Int?
+  declinedAt        DateTime? // „möchte nicht teilnehmen“ oder widerrufen
+  guardianConsentAt DateTime? // unter 18: unterschriebenes Elternformular liegt vor
+  guardianConsentBy String?   // wer es im Hub abgehakt hat
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@map("survey_access")
+}
+
+// Befinden: ein Eintrag pro Tag, alle Skalen 1 (schlecht) bis 5 (gut)
+model WellnessEntry {
+  id         String   @id @default(cuid())
+  playerId   String
+  date       DateTime // Kalendertag (UTC-Mitternacht)
+  sleep      Int
+  fatigue    Int
+  soreness   Int
+  stress     Int
+  mood       Int
+  sleepHours Float?
+  hasPain    Boolean  @default(false)
+  painRegion String?  // nur Physio/Admin
+  painNote   String?  // nur Physio/Admin
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([playerId, date])
+  @@index([date])
+  @@map("wellness_entries")
+}
+
+// Rückmeldung nach Training (unit) oder Spiel (lineup). Belastung = rpe × minutes.
+model SessionFeedback {
+  id          String   @id @default(cuid())
+  playerId    String
+  unitId      String?
+  lineupId    String?
+  date        DateTime // Kalendertag (UTC-Mitternacht)
+  attended    Boolean  @default(true)
+  rpe         Int?     // Anstrengung 0–10
+  quality     Int?     // Trainingsqualität 1–5
+  performance Int?     // eigene Leistung 1–5
+  minutes     Int?     // Trainingsdauer bzw. Spielminuten
+  comment     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  player Player        @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  unit   TrainingUnit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  lineup Lineup?       @relation(fields: [lineupId], references: [id], onDelete: SetNull)
+
+  @@unique([playerId, unitId])
+  @@unique([playerId, lineupId])
+  @@index([date])
+  @@map("session_feedbacks")
 }
