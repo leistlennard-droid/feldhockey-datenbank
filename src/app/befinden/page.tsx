@@ -1,8 +1,10 @@
 import Link from 'next/link'
 import { headers } from 'next/headers'
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getSelectedTeamId, getTeams } from '@/lib/team'
 import { teamLabel } from '@/lib/labels'
+import { playerTeamIds } from '@/lib/playerTeams'
 import { getPerms } from '@/lib/permissions'
 import { NoAccess } from '@/components/NoAccess'
 import { EmptyState } from '@/components/EmptyState'
@@ -15,6 +17,8 @@ import { HORIZON_DAYS, readTimes } from '@/lib/trainingTimes'
 import { SurveySettings } from '@/components/SurveySettings'
 import { SurveyPlayers } from '@/components/SurveyPlayers'
 import { SurveySessions } from '@/components/SurveySessions'
+import { SurveyQuestionsEditor } from '@/components/SurveyQuestionsEditor'
+import { extraValue, questionsToAgree, readExtra, readQuestions } from '@/lib/surveyQuestions'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,6 +26,7 @@ const TABS = [
   { key: 'uebersicht', label: 'Übersicht', edit: false },
   { key: 'termine', label: 'Termine', edit: true },
   { key: 'spieler', label: 'Spieler & Links', edit: true },
+  { key: 'fragen', label: 'Fragen', edit: true },
   { key: 'einstellungen', label: 'Einstellungen', edit: true },
 ] as const
 
@@ -31,7 +36,8 @@ export default async function WellnessPage({ searchParams }: { searchParams: { t
   const perms = await getPerms()
   if (!perms.FRAGEBOGEN.view) return <NoAccess area="Befinden & Belastung" />
   const canEdit = perms.FRAGEBOGEN.edit
-  const teams = (await getTeams()).filter((t) => t.kind === 'PLAYERS' && !t.archived)
+  const allTeams = (await getTeams()).filter((t) => t.kind === 'PLAYERS')
+  const teams = allTeams.filter((t) => !t.archived)
   const wanted = searchParams.team ?? getSelectedTeamId()
   const picked = teams.find((t) => t.id === wanted) ?? (teams.length === 1 ? teams[0] : null)
 
@@ -73,6 +79,7 @@ export default async function WellnessPage({ searchParams }: { searchParams: { t
           }}
         />
       )}
+      {tab === 'fragen' && <Questions team={team} teamIds={allTeams.map((t) => t.id)} />}
       {tab === 'termine' && <Sessions team={team} />}
       {tab === 'spieler' && <Players team={team} />}
     </div>
@@ -123,7 +130,10 @@ async function Overview({ team, tag, href, off, canEdit, medical }: {
   const open = active.filter((p) => !entries.some((e) => e.playerId === p.id))
   const load = (id: string, since: string) =>
     feedbacks.filter((f) => f.playerId === id && dateToDay(f.date) >= since).reduce((s, f) => s + (loadOf(f) ?? 0), 0)
-  const rows = [...entries].sort((a, b) => Number(b.hasPain) - Number(a.hasPain) || b.alerts.length - a.alerts.length || a.score - b.score)
+  const rows = [...entries].sort((a, b) => Number(b.hasPain) - Number(a.hasPain) || b.alerts.length - a.alerts.length || (a.score ?? 9) - (b.score ?? 9))
+  // Spalten nur für Fragen, die heute gestellt werden oder an dem Tag beantwortet sind
+  const asked = readQuestions(team.surveyQuestions).wellness.filter((q) => q.on).map((q) => q.id)
+  const items = WELLNESS_ITEMS.filter((i) => asked.includes(i.key) || rows.some((e) => e[i.key] != null))
   const sessions = allSessions
     .map((s) => ({ s, answers: feedbacks.filter((f) => (s.kind === 'unit' ? f.unitId : f.lineupId) === s.id) }))
     .filter(({ s, answers }) => answers.length > 0 || (s.active && (s.day < today || !s.endTime || s.endTime <= now.time)))
@@ -159,7 +169,7 @@ async function Overview({ team, tag, href, off, canEdit, medical }: {
               <thead>
                 <tr>
                   <th>Spieler</th>
-                  {WELLNESS_ITEMS.map((i) => <th key={i.key} className="text-center">{i.label}</th>)}
+                  {items.map((i) => <th key={i.key} className="text-center">{i.label}</th>)}
                   <th className="text-right">Gesamt</th>
                   <th className="text-right">Stunden</th>
                   <th className="text-right" title="Anstrengung × Minuten, letzte 7 Tage. In Klammern der Wochenschnitt der letzten 4 Wochen.">Last 7 Tage</th>
@@ -177,13 +187,14 @@ async function Overview({ team, tag, href, off, canEdit, medical }: {
                         {(e.alerts.length > 0 || pain) && (
                           <div className="text-xs text-danger-text">{[...e.alerts, pain].filter(Boolean).join(' · ')}</div>
                         )}
+                        <ExtraAnswers raw={e.extra} medical={medical} />
                       </td>
-                      {WELLNESS_ITEMS.map((i) => (
+                      {items.map((i) => (
                         <td key={i.key} className="text-center">
-                          <span className={`inline-flex w-7 h-7 items-center justify-center rounded-md text-xs font-medium ${cellClass(e[i.key])}`}>{e[i.key]}</span>
+                          <span className={`inline-flex w-7 h-7 items-center justify-center rounded-md text-xs font-medium ${e[i.key] == null ? 'text-ink-tertiary' : cellClass(e[i.key]!)}`}>{e[i.key] ?? '—'}</span>
                         </td>
                       ))}
-                      <td className="text-right font-medium">{fmt1(e.score)}</td>
+                      <td className="text-right font-medium">{e.score != null ? fmt1(e.score) : '—'}</td>
                       <td className="text-right text-ink-secondary">{e.sleepHours != null ? `${e.sleepHours.toLocaleString('de-DE')} h` : '—'}</td>
                       <td className="text-right">
                         {load(p.id, addDays(day, -6))} <span className="text-ink-tertiary">({Math.round(load(p.id, from) / 4)})</span>
@@ -237,9 +248,9 @@ async function Overview({ team, tag, href, off, canEdit, medical }: {
                               <td>{nameOf(byPlayer.get(a.playerId)!)}</td>
                               {a.attended ? (
                                 <>
-                                  <td className="text-right">{a.rpe}</td><td className="text-right">{a.quality}</td>
-                                  <td className="text-right">{a.performance}</td><td className="text-right">{a.minutes ?? '—'}</td>
-                                  <td className="text-ink-secondary">{a.comment}</td>
+                                  <td className="text-right">{a.rpe ?? '—'}</td><td className="text-right">{a.quality ?? '—'}</td>
+                                  <td className="text-right">{a.performance ?? '—'}</td><td className="text-right">{a.minutes ?? '—'}</td>
+                                  <td className="text-ink-secondary">{a.comment}<ExtraAnswers raw={a.extra} medical={medical} /></td>
                                 </>
                               ) : <td colSpan={5} className="text-ink-tertiary">nicht dabei</td>}
                             </tr>
@@ -259,6 +270,17 @@ async function Overview({ team, tag, href, off, canEdit, medical }: {
   )
 }
 
+// Antworten auf eigene Fragen der Mannschaft
+function ExtraAnswers({ raw, medical }: { raw: unknown; medical: boolean }) {
+  const list = readExtra(raw).filter((a) => medical || !a.medicalOnly)
+  if (list.length === 0) return null
+  return (
+    <ul className="text-xs text-ink-secondary space-y-0.5 mt-0.5">
+      {list.map((a) => <li key={a.id}>{a.text} <span className="text-ink-primary font-medium">{extraValue(a)}</span></li>)}
+    </ul>
+  )
+}
+
 async function Sessions({ team }: { team: SurveyTeam }) {
   const today = berlinNow().day
   const list = await loadSessions([team], today, addDays(today, HORIZON_DAYS - 1))
@@ -275,9 +297,28 @@ async function Sessions({ team }: { team: SurveyTeam }) {
   )
 }
 
+async function Questions({ team, teamIds }: { team: SurveyTeam; teamIds: string[] }) {
+  const others = await prisma.team.findMany({
+    where: { id: { in: teamIds.filter((id) => id !== team.id) }, surveyQuestions: { not: Prisma.DbNull } },
+    select: { id: true, name: true, category: true, season: true, seasonType: true, archived: true, surveyQuestions: true },
+    orderBy: [{ archived: 'asc' }, { category: 'asc' }],
+  })
+  return (
+    <SurveyQuestionsEditor
+      key={team.id}
+      teamId={team.id}
+      initial={readQuestions(team.surveyQuestions)}
+      others={others.map((t) => ({ id: t.id, label: `${teamLabel(t)}${t.archived ? ' (archiviert)' : ''}`, questions: readQuestions(t.surveyQuestions) }))}
+    />
+  )
+}
+
 async function Players({ team }: { team: SurveyTeam }) {
   const today = berlinNow().day
   const players = await teamPlayers(team.id)
+  const teams = await prisma.team.findMany({
+    where: { id: { in: Array.from(new Set(players.flatMap(playerTeamIds))) } }, select: { id: true, surveyQuestions: true, archived: true },
+  })
   const h = headers()
   const host = h.get('x-forwarded-host') ?? h.get('host')
   const origin = `${h.get('x-forwarded-proto') ?? 'http'}://${host}`
@@ -289,7 +330,10 @@ async function Players({ team }: { team: SurveyTeam }) {
       teamId={team.id}
       rows={players.map((p) => {
         const status = partOf(p, today)
+        const agree = questionsToAgree(teams.filter((t) => playerTeamIds(p).includes(t.id)))
+        const a = p.surveyAccess
         return {
+          newForParents: a?.guardianConsentAt ? agree.filter((q) => !a.guardianQuestions.includes(q.key)).map((q) => q.text) : [],
           id: p.id, name: nameOf(p), firstName: p.firstName, status, statusLabel: PARTICIPATION_LABEL[status],
           minor: ageOn(p.birthDate, today) < 18,
           guardian: p.surveyAccess?.guardianConsentAt

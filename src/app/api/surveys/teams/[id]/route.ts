@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { apiErrorMessage } from '@/lib/apiError'
 import { denySurveyTeam, newToken, teamPlayers } from '@/lib/surveyData'
+import { SurveyQuestionsSchema } from '@/lib/surveyQuestions'
 import { readTimes, syncUnits, TrainingTimesSchema } from '@/lib/trainingTimes'
 
 const Schema = z.object({
@@ -10,9 +12,10 @@ const Schema = z.object({
   wellnessDays: z.array(z.number().int().min(1).max(7)).max(7).optional(),
   sessionFeedbackEnabled: z.boolean().optional(),
   trainingTimes: TrainingTimesSchema.optional(),
+  surveyQuestions: SurveyQuestionsSchema.nullable().optional(), // null = Standardfragen
 })
 
-// Schalter, Wochentage und feste Trainingszeiten einer Mannschaft
+// Schalter, Wochentage, feste Trainingszeiten und Fragen einer Mannschaft
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   const denied = await denySurveyTeam(params.id)
   if (denied) return denied
@@ -24,7 +27,15 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     if (d.wellnessEnabled && (days ?? team.wellnessDays).length === 0) {
       return NextResponse.json({ error: 'Bitte zuerst mindestens einen Wochentag wählen.' }, { status: 400 })
     }
-    await prisma.team.update({ where: { id: params.id }, data: { ...d, ...(days ? { wellnessDays: days } : {}) } })
+    const { surveyQuestions, ...rest } = d
+    await prisma.team.update({
+      where: { id: params.id },
+      data: {
+        ...rest,
+        ...(days ? { wellnessDays: days } : {}),
+        ...(surveyQuestions === undefined ? {} : { surveyQuestions: surveyQuestions ?? Prisma.DbNull }),
+      },
+    })
     if (d.trainingTimes) await syncUnits(params.id, readTimes(team.trainingTimes), d.trainingTimes)
     return NextResponse.json({ ok: true })
   } catch (e: any) {

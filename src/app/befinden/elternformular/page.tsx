@@ -1,9 +1,11 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
+import { prisma } from '@/lib/prisma'
 import { getTeams } from '@/lib/team'
 import { teamLabel } from '@/lib/labels'
 import { getPerms } from '@/lib/permissions'
 import { consentPoints } from '@/lib/consent'
+import { questionsToAgree } from '@/lib/surveyQuestions'
 import { NoAccess } from '@/components/NoAccess'
 import { PrintButton } from '@/components/PrintButton'
 
@@ -13,6 +15,7 @@ export default async function GuardianForm({ searchParams }: { searchParams: { t
   if (!(await getPerms()).FRAGEBOGEN.edit) return <NoAccess area="Befinden & Belastung" />
   const team = (await getTeams()).find((t) => t.id === searchParams.team && t.kind === 'PLAYERS')
   if (!team) notFound()
+  const { surveyQuestions } = await prisma.team.findUniqueOrThrow({ where: { id: team.id }, select: { surveyQuestions: true } })
   const line = 'border-b border-ink-secondary h-9'
   return (
     <div className="max-w-2xl mx-auto">
@@ -30,7 +33,7 @@ export default async function GuardianForm({ searchParams }: { searchParams: { t
           persönlichen Link am Handy aus. Weil es unter 18 ist, brauchen wir auch Ihre Einwilligung.
         </p>
         <dl className="space-y-2">
-          {consentPoints(team.name).map((x) => (
+          {consentPoints(team.name, questionsToAgree([{ surveyQuestions, archived: false }])).map((x) => (
             <div key={x.title}><dt className="font-medium">{x.title}</dt><dd>{x.text}</dd></div>
           ))}
         </dl>

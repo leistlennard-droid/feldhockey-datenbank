@@ -25,16 +25,20 @@ export async function PlayerSurveyCard({ playerId, medical }: { playerId: string
     return { label: dayLabel(start).slice(4), load }
   })
   const pains = entries.filter((e) => e.hasPain).slice(-5).reverse()
-  const last = entries[entries.length - 1]
+  const scored = entries.flatMap((e) => {
+    const score = wellnessScore(e)
+    return score == null ? [] : [{ day: dateToDay(e.date), score }]
+  })
+  const last = scored[scored.length - 1]
 
   return (
     <div className="card mb-4">
       <h3 className="section-title mb-1">Befinden &amp; Belastung</h3>
       <p className="text-xs text-ink-secondary mb-4">
         Letzte {WEEKS} Wochen aus den Fragebögen.
-        {last && ` Zuletzt ${fmt1(wellnessScore(last))} von 5 am ${dayLabel(dateToDay(last.date))}`}
+        {last && ` Zuletzt ${fmt1(last.score)} von 5 am ${dayLabel(last.day)}`}
       </p>
-      <SurveyCharts wellness={entries.map((e) => ({ label: dayLabel(dateToDay(e.date)).slice(4), score: wellnessScore(e) }))} weeks={weeks} />
+      <SurveyCharts wellness={scored.map((e) => ({ label: dayLabel(e.day).slice(4), score: e.score }))} weeks={weeks} />
       {pains.length > 0 && (
         <div className="mt-4">
           <div className="text-xs font-medium mb-1">Schmerzmeldungen</div>

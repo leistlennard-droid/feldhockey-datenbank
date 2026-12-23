@@ -6,7 +6,7 @@ import { getPerms } from '@/lib/permissions'
 import { denyPlayer, denyTeam } from '@/lib/access'
 import { inTeams, playerTeamIds } from '@/lib/playerTeams'
 import {
-  addDays, berlinNow, dateToDay, dayToDate, isoWeekday, participation, wellnessAlerts, wellnessScore, type Participation,
+  addDays, ageOn, berlinNow, dateToDay, dayToDate, isoWeekday, participation, wellnessAlerts, wellnessScore, type Participation,
 } from '@/lib/survey'
 
 export const newToken = () => randomBytes(24).toString('base64url')
@@ -94,12 +94,19 @@ export function expectedAt(p: SurveyPlayer, s: SurveySession): boolean {
 
 export const surveyTeamSelect = {
   id: true, name: true, category: true, season: true, seasonType: true, archived: true, kind: true,
-  wellnessEnabled: true, wellnessDays: true, sessionFeedbackEnabled: true, trainingTimes: true,
+  wellnessEnabled: true, wellnessDays: true, sessionFeedbackEnabled: true, trainingTimes: true, surveyQuestions: true,
 } satisfies Prisma.TeamSelect
 export type SurveyTeam = Prisma.TeamGetPayload<{ select: typeof surveyTeamSelect }>
 
 export const wellnessDue = (teams: SurveyTeam[], day: string): boolean =>
   teams.some((t) => t.wellnessEnabled && !t.archived && t.wellnessDays.includes(isoWeekday(day)))
+
+// Wer in zwei Mannschaften spielt, füllt das Befinden einmal aus: mit den Fragen der
+// Hauptmannschaft, wenn sie heute fragt, sonst mit denen der anderen.
+export const wellnessTeam = (p: { teamId: string }, teams: SurveyTeam[], day: string): SurveyTeam | null => {
+  const due = teams.filter((t) => wellnessDue([t], day))
+  return due.find((t) => t.id === p.teamId) ?? due[0] ?? null
+}
 
 // ---------- Persönlicher Bereich ----------
 export async function findByToken(token: string) {
@@ -107,7 +114,8 @@ export async function findByToken(token: string) {
   const access = await prisma.surveyAccess.findUnique({ where: { token }, include: { player: { select: surveyPlayerSelect } } })
   if (!access || access.locked || access.player.status === 'INACTIVE') return null
   const teams = await prisma.team.findMany({ where: { id: { in: playerTeamIds(access.player) } }, select: surveyTeamSelect })
-  return { access, player: access.player, teams, status: partOf(access.player) }
+  const minor = ageOn(access.player.birthDate, berlinNow().day) < 18
+  return { access, player: access.player, teams, minor, status: partOf(access.player) }
 }
 
 // Einwilligung zurückziehen: Antworten und Geräte sofort löschen
@@ -118,7 +126,7 @@ export function withdrawOps(playerId: string) {
     prisma.pushSubscription.updateMany({ where: { playerId }, data: { playerId: null } }),
     prisma.surveyAccess.updateMany({
       where: { playerId },
-      data: { consentAt: null, consentVersion: null, guardianConsentAt: null, guardianConsentBy: null, declinedAt: new Date() },
+      data: { consentAt: null, consentVersion: null, guardianConsentAt: null, guardianConsentBy: null, declinedAt: new Date(), agreedQuestions: [], declinedQuestions: [], guardianQuestions: [] },
     }),
   ]
 }

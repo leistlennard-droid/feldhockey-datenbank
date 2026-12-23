@@ -41,6 +41,8 @@ model Team {
   sessionFeedbackEnabled  Boolean @default(false) // nach Training und Spiel
   // Feste Trainingszeiten: [{ id, weekday: 1..7, start: "19:00", end: "20:30" }]
   trainingTimes           Json?
+  // Eigene Fragen der Mannschaft (lib/surveyQuestions.ts), null = Standard
+  surveyQuestions         Json?
   createdAt  DateTime   @default(now())
   updatedAt  DateTime   @updatedAt
 
@@ -1062,6 +1064,10 @@ model SurveyAccess {
   declinedAt        DateTime? // „möchte nicht teilnehmen“ oder widerrufen
   guardianConsentAt DateTime? // unter 18: unterschriebenes Elternformular liegt vor
   guardianConsentBy String?   // wer es im Hub abgehakt hat
+  // Zustimmung zu eigenen und umformulierten Fragen (questionKey in lib/surveyQuestions.ts)
+  agreedQuestions   String[]  @default([])
+  declinedQuestions String[]  @default([])
+  guardianQuestions String[]  @default([]) // unter 18: vom Elternformular abgedeckt
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
@@ -1075,15 +1081,16 @@ model WellnessEntry {
   id         String   @id @default(cuid())
   playerId   String
   date       DateTime // Kalendertag (UTC-Mitternacht)
-  sleep      Int
-  fatigue    Int
-  soreness   Int
-  stress     Int
-  mood       Int
+  sleep      Int?
+  fatigue    Int?
+  soreness   Int?
+  stress     Int?
+  mood       Int?
   sleepHours Float?
   hasPain    Boolean  @default(false)
   painRegion String?  // nur Physio/Admin
   painNote   String?  // nur Physio/Admin
+  extra      Json?    // eigene Fragen: ExtraAnswer[]
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -1107,6 +1114,7 @@ model SessionFeedback {
   performance Int?     // eigene Leistung 1–5
   minutes     Int?     // Trainingsdauer bzw. Spielminuten
   comment     String?
+  extra       Json?    // eigene Fragen: ExtraAnswer[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

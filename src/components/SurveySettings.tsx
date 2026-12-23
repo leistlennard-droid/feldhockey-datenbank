@@ -48,7 +48,7 @@ export function SurveySettings({ teamId, initial }: { teamId: string; initial: S
   return (
     <div className="space-y-4 max-w-2xl">
       <div className="card space-y-3">
-        <Row title="Befinden" text="Schlaf, Frische, Muskeln, Stress und Stimmung. Erinnerung um 8:00 Uhr, offen bis 18 Uhr.">
+        <Row title="Befinden" text="Wie es den Spielern geht. Die Fragen änderst du unter „Fragen“. Erinnerung um 8:00 Uhr, offen bis 18 Uhr.">
           <Switch label="Fragebogen zum Befinden" on={s.wellnessEnabled} disabled={busy}
             onChange={(v) => (v && s.wellnessDays.length === 0 ? setError('Bitte zuerst mindestens einen Wochentag wählen.') : save({ wellnessEnabled: v }))} />
         </Row>
@@ -65,7 +65,7 @@ export function SurveySettings({ teamId, initial }: { teamId: string; initial: S
         </div>
       </div>
       <div className="card">
-        <Row title="Nach Training und Spiel" text="Anstrengung, Qualität und eigene Leistung. Erinnerung um 22:15 Uhr, offen bis 12 Uhr am nächsten Tag. Einzelne Termine stellst du unter „Termine“ um.">
+        <Row title="Nach Training und Spiel" text="Wie anstrengend und wie gut es war. Erinnerung um 22:15 Uhr, offen bis 12 Uhr am nächsten Tag. Einzelne Termine stellst du unter „Termine“ um.">
           <Switch label="Fragebogen nach Training und Spiel" on={s.sessionFeedbackEnabled} disabled={busy} onChange={(v) => save({ sessionFeedbackEnabled: v })} />
         </Row>
       </div>

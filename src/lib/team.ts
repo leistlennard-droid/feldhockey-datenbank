@@ -37,7 +37,8 @@ export async function getTeams() {
     prisma.player.findMany({ where: { extraTeamIds: { isEmpty: false } }, select: { extraTeamIds: true } }),
   ])
   // Kadergröße inkl. Personen, die hier zusätzlich zur Hauptmannschaft stehen
-  return teams.map((t) => ({
+  // (Fragebogen-Fragen weglassen: die Liste geht auf jeder Seite an den Browser)
+  return teams.map(({ surveyQuestions: _q, ...t }) => ({
     ...t,
     _count: { ...t._count, players: t._count.players + multi.filter((p) => p.extraTeamIds.includes(t.id)).length },
   }))
