@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { apiErrorMessage } from '@/lib/apiError'
 import { denyTeam } from '@/lib/access'
+import { findEmptyAutoUnit } from '@/lib/trainingTimes'
 
 export const runtime = 'nodejs'
 
@@ -48,21 +49,23 @@ export async function POST(req: Request) {
         trainingGroup = plan.trainingGroup
       }
     }
-    const created = await prisma.trainingUnit.create({
-      data: {
-        seasonPlanId: d.seasonPlanId ?? null,
-        phaseId: d.phaseId ?? null,
-        teamId,
-        subTeam,
-        trainingGroup,
-        date: new Date(d.date),
-        focus: d.focus ?? null,
-        load: d.load ?? null,
-        content: d.content ?? null,
-        blocks: d.blocks ?? undefined,
-        notes: d.notes ?? null,
-      },
-    })
+    const data = {
+      seasonPlanId: d.seasonPlanId ?? null,
+      phaseId: d.phaseId ?? null,
+      teamId,
+      subTeam,
+      trainingGroup,
+      date: new Date(d.date),
+      focus: d.focus ?? null,
+      load: d.load ?? null,
+      content: d.content ?? null,
+      blocks: d.blocks ?? undefined,
+      notes: d.notes ?? null,
+    }
+    const emptyId = d.seasonPlanId ? await findEmptyAutoUnit(teamId, data.date) : null
+    const created = emptyId
+      ? await prisma.trainingUnit.update({ where: { id: emptyId }, data })
+      : await prisma.trainingUnit.create({ data })
     return NextResponse.json(created, { status: 201 })
   } catch (e: any) {
     return NextResponse.json({ error: apiErrorMessage(e) }, { status: 400 })

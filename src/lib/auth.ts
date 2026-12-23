@@ -3,6 +3,7 @@
 // Signieren/Node-Verify passiert in session.ts (Node), Passwörter in password.ts.
 
 export const AUTH_COOKIE = 'hph_auth'
+export const PLAYER_AREA_HEADER = 'x-player-area'
 
 export function authPassword(): string | null {
   const p = process.env.APP_PASSWORD

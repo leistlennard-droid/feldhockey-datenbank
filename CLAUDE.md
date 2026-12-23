@@ -181,7 +181,7 @@ npm run dev                 # http://localhost:3000
 
 ## Sicherheits-Hinweise
 
-- **Keine** Auth eingebaut → niemals ohne Auth ins öffentliche Internet stellen. Für Multi-User-Betrieb erst Auth implementieren.
+- Login ist eingebaut (`middleware.ts`, `lib/session.ts`). Ohne Login erreichbar sind nur die persönlichen Fragebogen-Links `/f/[token]`.
 - Vertrauliche Gespräche enthalten sensible persönliche Daten. Bei produktivem Betrieb DSGVO beachten.
 - `.env` nie committen (steht bereits in `.gitignore`).
 
@@ -253,3 +253,11 @@ npm run dev                 # http://localhost:3000
 - `ScoutingTarget.targetTeam` hält mehrere Mannschaften als Kommaliste von Namen (`splitSquads`/`joinSquads`, Auswahl `SquadPicker`).
 - Gespräche `CoachTalk`, Vereinbarungen `CoachAgreement` (Zuständig, Frist, OPEN/DONE/DROPPED). APIs: `/api/scouting/[id]/talks|agreements`, `/api/coach-talks/[id]`, `/api/coach-agreements/[id]`, alle über `denyCoachEdit()`; Zod-Schemata in `lib/coach.ts`.
 - **Vertraulich:** sichtbar nur für Admins und Nutzer, denen die Mannschaft ausdrücklich zugewiesen ist. „Alle Mannschaften“ (leere `allowedTeamIds`) reicht nicht. Für Scouting immer `scoutingTeamWhere()`/`scoutingAccessWhere()` (`lib/team.ts`) und `canAccessScoutingTarget()`/`denyStaffAwareTeam()` (`lib/access.ts`) nutzen, nicht `canAccessTeam()` allein.
+
+## Fragebögen: Befinden & Belastung (Dez. 2026)
+- Spieler haben kein Konto, sondern einen persönlichen Link `/f/[token]` (`SurveyAccess`, API `/api/f/[token]`, in der Middleware vom Login ausgenommen, Layout ohne Menü über `PLAYER_AREA_HEADER`). Trainerstab: `/befinden` (Übersicht, Termine, Spieler & Links, Einstellungen), APIs unter `/api/surveys/*`, Rechte-Bereich `FRAGEBOGEN`.
+- `lib/survey.ts` = Skalen, Fristen, Hinweise (ohne DB, auch im Client). `lib/surveyData.ts` = Termine, wer gefragt wird (`expectedAt`), Löschen, Auswertung.
+- Schalter je Mannschaft: `wellnessEnabled` + `wellnessDays`, `sessionFeedbackEnabled` (Training und Spiel). Einzeltermin: `TrainingUnit.feedback`/`Lineup.feedback` (null = wie Mannschaft). Neue Mannschaften aus dem Saisonwechsel starten ausgeschaltet.
+- Feste Trainingszeiten (`Team.trainingTimes`) legen über `lib/trainingTimes.ts` Einheiten für 14 Tage an (`autoKey`); täglicher Cron und beim Speichern. Löschen eines solchen Termins setzt `cancelled`.
+- **Gesundheitsdaten:** Teilnahme nur mit Einwilligung (`participation()`), unter 18 zusätzlich `guardianConsentAt`. Text in `lib/consent.ts`; bei inhaltlicher Änderung `CONSENT_VERSION` erhöhen. `painRegion`/`painNote` nur mit `MEDICAL.view` zeigen und nie an die Spielerseite schicken. Widerruf löscht alles (`withdrawOps`), Cron löscht nach 12 Monaten bzw. 30 Tage nach Austritt. Heruntergeladene Backups enthalten keine Antworten.
+- Erinnerungen `/api/cron/reminders` um 8:00 und 22:15 deutscher Zeit; in `vercel.json` je zweimal (Sommer-/Winterzeit), verschickt wird nur in der passenden Stunde.

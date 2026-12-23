@@ -2,7 +2,10 @@ import { prisma } from '@/lib/prisma'
 
 // Vollständiger Daten-Export (alle fachlichen Tabellen).
 // Bewusst NICHT enthalten: LoginThrottle, PushSubscription (transient/Geräte-Keys).
-export async function buildBackup() {
+// Antworten der Fragebögen (Gesundheitsdaten) nur im automatischen Tages-Backup, das nach
+// 14 Tagen überschrieben wird. Ein heruntergeladenes Backup enthält sie nicht, sonst
+// könnten gelöschte Antworten dort unbegrenzt liegen bleiben.
+export async function buildBackup({ surveyAnswers = false }: { surveyAnswers?: boolean } = {}) {
   const [
     teams,
     players,
@@ -29,6 +32,9 @@ export async function buildBackup() {
     cornerJobs,
     playerCornerRoles,
     substitutionPlans,
+    surveyAccess,
+    wellnessEntries,
+    sessionFeedbacks,
   ] = await Promise.all([
     prisma.team.findMany(),
     prisma.player.findMany(),
@@ -55,6 +61,10 @@ export async function buildBackup() {
     prisma.cornerJob.findMany(),
     prisma.playerCornerRole.findMany(),
     prisma.substitutionPlan.findMany(),
+    // ohne Token: wer das Backup liest, soll keine Fragebogen-Links öffnen können
+    prisma.surveyAccess.findMany().then((rows) => rows.map(({ token: _token, ...r }) => r)),
+    surveyAnswers ? prisma.wellnessEntry.findMany() : [],
+    surveyAnswers ? prisma.sessionFeedback.findMany() : [],
   ])
 
   const data = {
@@ -83,6 +93,9 @@ export async function buildBackup() {
     cornerJobs,
     playerCornerRoles,
     substitutionPlans,
+    surveyAccess,
+    wellnessEntries,
+    sessionFeedbacks,
   }
 
   const counts = Object.fromEntries(

@@ -89,3 +89,31 @@ export async function notifyByRoleTeam(
     return { sent: 0 }
   }
 }
+
+// Push an Spieler über ihren persönlichen Fragebogen-Link.
+export async function notifyPlayers(
+  players: { id: string; surveyAccess: { token: string } | null }[],
+  payload: Omit<Payload, 'url'>,
+): Promise<number> {
+  if (!ensureVapid() || players.length === 0) return 0
+  const url = new Map(players.map((p) => [p.id, `/f/${p.surveyAccess?.token}`]))
+  const subs = await prisma.pushSubscription.findMany({ where: { playerId: { in: players.map((p) => p.id) } } })
+  const results = await Promise.all(
+    subs.map(async (s) => {
+      try {
+        await webpush.sendNotification(
+          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+          JSON.stringify({ ...payload, url: url.get(s.playerId!) }),
+          { TTL: 4 * 3600 },
+        )
+        return 1
+      } catch (e: any) {
+        if (e?.statusCode === 404 || e?.statusCode === 410) {
+          await prisma.pushSubscription.delete({ where: { endpoint: s.endpoint } }).catch(() => {})
+        }
+        return 0
+      }
+    }),
+  )
+  return results.reduce<number>((a, b) => a + b, 0)
+}

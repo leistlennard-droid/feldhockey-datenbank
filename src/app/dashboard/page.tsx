@@ -16,6 +16,7 @@ import { PlayerInjuryAction } from '@/components/PlayerInjuryAction'
 import { DashboardGrid } from '@/components/DashboardGrid'
 import { getSession, canMedical, canEdit } from '@/lib/session'
 import { getPerms } from '@/lib/permissions'
+import { todayOverview } from '@/lib/surveyData'
 import { WIDGETS, loadLayout } from '@/lib/dashboard'
 
 export const dynamic = 'force-dynamic'
@@ -45,7 +46,7 @@ export default async function DashboardPage() {
   const in7 = new Date(today.getTime() + 8 * DAY)
   const teamWhere = playerTeamWhere()
 
-  const [players, recent, injured, staff, units, games, avails, openTodos, convAgg, tests, reports, statusChanges, layout] =
+  const [players, recent, injured, staff, units, games, avails, openTodos, convAgg, tests, reports, statusChanges, layout, survey] =
     await Promise.all([
       prisma.player.findMany({
         where: { status: { not: 'INACTIVE' }, ...teamWhere },
@@ -68,7 +69,7 @@ export default async function DashboardPage() {
         orderBy: { name: 'asc' },
       }),
       prisma.trainingUnit.findMany({
-        where: { date: { gte: today, lt: in7 }, ...scopedTeamWhere() },
+        where: { date: { gte: today, lt: in7 }, cancelled: false, ...scopedTeamWhere() },
         orderBy: { date: 'asc' },
         take: 10,
       }),
@@ -114,6 +115,7 @@ export default async function DashboardPage() {
           })
         : Promise.resolve([]),
       loadLayout(session),
+      perms.FRAGEBOGEN.view ? todayOverview(teamWhere) : Promise.resolve(null),
     ])
 
   const options: PlayerOption[] = players.map((p) => ({ id: p.id, name: `${p.firstName} ${p.lastName}`, team: p.team.category }))
@@ -231,6 +233,35 @@ export default async function DashboardPage() {
         )}
       </div>
     ),
+    // null (Baustein ausgeblendet), solange keine Mannschaft Fragebögen nutzt
+    befinden: survey ? (
+      <div className="card">
+        <div className="flex items-center justify-between mb-2">
+          <h3 className="section-title mb-0">Befinden &amp; Belastung</h3>
+          {survey.due > 0 && <span className="text-xs text-ink-secondary">{survey.answered} von {survey.due} ausgefüllt</span>}
+        </div>
+        {survey.flagged.length === 0 ? (
+          <p className="text-sm text-ink-secondary">
+            {survey.due === 0 ? 'Heute kein Fragebogen zum Befinden.' : 'Keine auffälligen Werte heute.'}
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {survey.flagged.map((e) => (
+              <li key={e.id} className="text-sm">
+                <Link href={`/players/${e.playerId}?tab=gesundheit`} className="font-medium hover:text-accent-light">
+                  {e.player.firstName} {e.player.lastName}
+                </Link>
+                {e.hasPain && <span className="pill pill-danger ml-2">Schmerzen</span>}
+                <div className="text-xs text-ink-secondary">
+                  {[...e.alerts, medical ? [e.painRegion, e.painNote].filter(Boolean).join(': ') : ''].filter(Boolean).join(' · ')}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Link href="/befinden" className="text-xs text-accent-light hover:underline mt-3 inline-block">Alle Antworten →</Link>
+      </div>
+    ) : null,
     woche: (
       <div className="card">
         <h3 className="section-title">Diese Woche</h3>

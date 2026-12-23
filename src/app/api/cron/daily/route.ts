@@ -5,6 +5,8 @@ import { buildBackup } from '@/lib/backup'
 import { playerTeamIds } from '@/lib/playerTeams'
 import { notifyByRoleTeam } from '@/lib/push'
 import { isMuted, loadBirthdayPeople, uniquePeople, type BirthdayPerson } from '@/lib/birthdays'
+import { ensureAllUnits } from '@/lib/trainingTimes'
+import { pruneSurveyData } from '@/lib/surveyData'
 import { DEFAULT_PERMS, loadPermMatrix } from '@/lib/permissions'
 
 export const runtime = 'nodejs'
@@ -61,7 +63,7 @@ async function runBackup(): Promise<Record<string, unknown>> {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) return { backup: 'skipped (SUPABASE_URL/SERVICE_ROLE_KEY fehlen)' }
   try {
-    const backup = await buildBackup()
+    const backup = await buildBackup({ surveyAnswers: true })
     const day = new Date().toISOString().slice(0, 10)
     const file = `hockey-backup-${day}.json`
     const auth = { Authorization: `Bearer ${key}`, apikey: key }
@@ -132,6 +134,10 @@ export async function GET(req: Request) {
   // Aktive Spielerinnen + Trainerteam — dieser Read hält Supabase wach
   const people = await loadBirthdayPeople({}, {})
 
+  // Termine aus festen Trainingszeiten für die nächsten zwei Wochen anlegen (vor allem anderen,
+  // damit ein Fehler bei Push/Backup sie nicht verhindert)
+  const trainingUnits = await ensureAllUnits().catch(() => 'error')
+
   const birthdays = people.filter((p) => {
     const d = new Date(p.birthDate)
     return d.getUTCDate() === tDay && d.getUTCMonth() + 1 === tMonth
@@ -139,6 +145,7 @@ export async function GET(req: Request) {
 
   const backup = await runBackup()
   const auditPrune = await pruneAudits()
+  const surveyPrune = await pruneSurveyData()
   const returnReminders = await remindPlannedReturns(tYear, tMonth, tDay)
 
   if (birthdays.length === 0) {
@@ -148,6 +155,8 @@ export async function GET(req: Request) {
       sent: 0,
       ...backup,
       ...auditPrune,
+      ...surveyPrune,
+      trainingUnits,
       returnReminders,
     })
   }
@@ -181,7 +190,10 @@ export async function GET(req: Request) {
   }
 
   // Push je Gerät: nur erlaubte und nicht abgewählte Teams des zugeordneten Nutzers.
-  const subs = await prisma.pushSubscription.findMany()
+  // Geräte von Spielern (Fragebogen-Link) bekommen keine Geburtstage.
+  const subs = await prisma.pushSubscription.findMany({
+    where: { OR: [{ userId: { not: null } }, { playerId: null }] },
+  })
   const userIds = Array.from(
     new Set(subs.map((s) => s.userId).filter((v): v is string => !!v)),
   )
@@ -237,5 +249,7 @@ export async function GET(req: Request) {
     pruned,
     ...backup,
     ...auditPrune,
+    ...surveyPrune,
+    trainingUnits,
   })
 }

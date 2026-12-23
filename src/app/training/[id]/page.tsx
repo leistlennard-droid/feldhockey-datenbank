@@ -95,6 +95,7 @@ export default async function SeasonPlanDetail({ params }: { params: { id: strin
       phaseLabel: u.phase ? planPhaseKindLabel(u.phase.kind) : null,
       na: plan.teamId ? unavailableOn(d) : null,
       notes: u.notes ?? '',
+      cancelled: u.cancelled,
       blocks: ((u.blocks as unknown as UnitBlock[]) ?? []),
     }
   })

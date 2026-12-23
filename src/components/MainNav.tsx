@@ -95,6 +95,7 @@ export function groups(isAdmin: boolean): Group[] {
       label: 'Leistung',
       icon: I.performance,
       items: [
+        { href: '/befinden', label: 'Befinden & Belastung', hint: 'Fragebögen der Spieler' },
         { href: '/athletic', label: 'Athletik', hint: 'Testbatterie & Ergebnisse' },
         { href: '/development', label: 'Entwicklung', hint: 'Verläufe & Fortschritt' },
         { href: '/compare', label: 'Vergleich', hint: 'Zwei Spielerinnen nebeneinander' },

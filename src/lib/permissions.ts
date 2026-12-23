@@ -11,6 +11,7 @@ export const AREAS = [
   { key: 'SCOUTING', label: 'Scouting' },
   { key: 'TRAINING', label: 'Training & Athletik' },
   { key: 'WECHSELPLAN', label: 'Wechselplan & Ecken-Jobs' },
+  { key: 'FRAGEBOGEN', label: 'Befinden & Belastung (Fragebögen)' },
 ] as const
 
 export type AreaKey = (typeof AREAS)[number]['key']
@@ -34,10 +35,10 @@ const NONE: Perm = { view: false, edit: false }
 // Dadurch ändert sich nichts, bis der Admin die Rechte aktiv anpasst.
 // WECHSELPLAN: nur Trainer + Admin (Physio/Nur-Lesen sehen nichts; ATHLETIC fällt auf VIEWER).
 export const DEFAULT_PERMS: Record<Role, AreaPerms> = {
-  ADMIN: { KADER: FULL, MEDICAL: FULL, CONVERSATIONS: FULL, SCOUTING: FULL, TRAINING: FULL, WECHSELPLAN: FULL },
-  COACH: { KADER: FULL, MEDICAL: NONE, CONVERSATIONS: FULL, SCOUTING: FULL, TRAINING: FULL, WECHSELPLAN: FULL },
-  PHYSIO: { KADER: FULL, MEDICAL: FULL, CONVERSATIONS: FULL, SCOUTING: FULL, TRAINING: FULL, WECHSELPLAN: NONE },
-  VIEWER: { KADER: VIEW_ONLY, MEDICAL: NONE, CONVERSATIONS: VIEW_ONLY, SCOUTING: VIEW_ONLY, TRAINING: VIEW_ONLY, WECHSELPLAN: NONE },
+  ADMIN: { KADER: FULL, MEDICAL: FULL, CONVERSATIONS: FULL, SCOUTING: FULL, TRAINING: FULL, WECHSELPLAN: FULL, FRAGEBOGEN: FULL },
+  COACH: { KADER: FULL, MEDICAL: NONE, CONVERSATIONS: FULL, SCOUTING: FULL, TRAINING: FULL, WECHSELPLAN: FULL, FRAGEBOGEN: FULL },
+  PHYSIO: { KADER: FULL, MEDICAL: FULL, CONVERSATIONS: FULL, SCOUTING: FULL, TRAINING: FULL, WECHSELPLAN: NONE, FRAGEBOGEN: VIEW_ONLY },
+  VIEWER: { KADER: VIEW_ONLY, MEDICAL: NONE, CONVERSATIONS: VIEW_ONLY, SCOUTING: VIEW_ONLY, TRAINING: VIEW_ONLY, WECHSELPLAN: NONE, FRAGEBOGEN: NONE },
 }
 
 function cloneDefaults(): Record<Role, AreaPerms> {
@@ -103,6 +104,7 @@ export const AREA_HREFS: Record<AreaKey, string[]> = {
   SCOUTING: ['/scouting', '/trainer'],
   TRAINING: ['/training', '/training/uebungen', '/athletic'],
   WECHSELPLAN: ['/wechselplan'],
+  FRAGEBOGEN: ['/befinden'],
 }
 
 // Hrefs, die für die aktuelle Session ausgeblendet werden sollen (keine Sicht)
