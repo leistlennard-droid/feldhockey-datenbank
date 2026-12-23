@@ -1,16 +1,18 @@
 // Zeitplan für die Fragebogen-Erinnerungen in Supabase (idempotent, mehrfach ausführbar).
-//   CRON_SECRET=… node prisma/scripts/erinnerungen-zeitplan.mjs https://adresse-des-hubs
+//   node prisma/scripts/erinnerungen-zeitplan.mjs https://adresse-des-hubs
 //
 // pg_cron ruft zur Minute genau /api/cron/reminders auf (Vercel-Crons sind im kostenlosen
 // Tarif nur auf die Stunde genau). pg_cron rechnet in UTC, deshalb steht jede Uhrzeit für
 // Sommer- und Winterzeit im Plan; die Route verschickt nur in der richtigen deutschen Stunde.
-// Der Schlüssel liegt verschlüsselt im Supabase Vault, nicht im Zeitplan.
+// Der Schlüssel für den Aufruf wird hier erzeugt und liegt nur verschlüsselt im Supabase
+// Vault; die Route prüft ihn dort. In Vercel ist dafür nichts einzustellen.
 // Abschalten: select cron.unschedule(jobname) from cron.job where jobname like 'hub-erinnerung-%';
 
+import { randomBytes } from 'node:crypto'
 import { readFileSync, existsSync } from 'node:fs'
 import { PrismaClient } from '@prisma/client'
 
-const SECRET_NAME = 'hub_cron_secret'
+const SECRET_NAME = 'hub_reminder_secret'
 const JOBS = {
   'hub-erinnerung-morgens-sommer': '0 6 * * *',
   'hub-erinnerung-morgens-winter': '0 7 * * *',
@@ -22,9 +24,7 @@ const env = existsSync('.env') ? readFileSync('.env', 'utf8') : ''
 const pick = (k) => process.env[k] || env.match(new RegExp(`^\\s*${k}\\s*=\\s*"?([^"\\r\\n]+)"?\\s*$`, 'm'))?.[1]
 
 const base = process.argv[2]?.replace(/\/+$/, '')
-const secret = pick('CRON_SECRET')
 if (!base || !/^https:\/\/[a-z0-9.-]+$/i.test(base)) throw new Error('Bitte die Adresse des Hubs angeben (https://…).')
-if (!secret) throw new Error('CRON_SECRET fehlt.')
 
 const prisma = new PrismaClient({ datasources: { db: { url: pick('DIRECT_URL') || pick('DATABASE_URL') } } })
 
@@ -39,8 +39,7 @@ try {
   await prisma.$executeRawUnsafe('create extension if not exists pg_net')
 
   const [existing] = await prisma.$queryRaw`select id::text from vault.secrets where name = ${SECRET_NAME}`
-  if (existing) await prisma.$queryRaw`select vault.update_secret(${existing.id}::uuid, ${secret})::text`
-  else await prisma.$queryRaw`select vault.create_secret(${secret}, ${SECRET_NAME})::text`
+  if (!existing) await prisma.$queryRaw`select vault.create_secret(${randomBytes(32).toString('hex')}, ${SECRET_NAME})::text`
 
   for (const [name, schedule] of Object.entries(JOBS)) {
     await prisma.$queryRaw`select cron.schedule(${name}, ${schedule}, ${command})::text`
