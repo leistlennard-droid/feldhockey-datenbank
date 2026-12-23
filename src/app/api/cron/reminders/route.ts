@@ -9,8 +9,9 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 // Erinnerung an offene Fragebögen: 8:00 Befinden, 22:15 Training/Spiel (deutsche Zeit).
-// Vercel plant in UTC, deshalb steht jede Uhrzeit für Sommer- und Winterzeit im Plan
-// (vercel.json); nur der Aufruf in der richtigen deutschen Stunde verschickt etwas.
+// Ausgelöst von pg_cron in Supabase (prisma/scripts/erinnerungen-zeitplan.mjs). Der Plan
+// läuft in UTC und enthält jede Uhrzeit für Sommer- und Winterzeit; nur der Aufruf in der
+// richtigen deutschen Stunde verschickt etwas.
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET
   if (secret && req.headers.get('authorization') !== `Bearer ${secret}`) {
