@@ -209,7 +209,7 @@ npm run dev                 # http://localhost:3000
 - Zeilen-Aktionen: `RowMenu` („…“-Menü, Portal mit fester Position); Einträge als `<button className="menu-item">`.
 - Einklappbare Formulare: `Disclosure`.
 - Design-Klassen in `globals.css`: `page-title`, `card`, `stat-tile`, `btn`/`btn-primary`/`btn-ghost`/`btn-danger`, `icon-btn`, `chip-toggle`, `pill`, `menu-panel`. Modals: `fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm`.
-- Navigation: Desktop `MainNav`, Handy `MobileNav` (Tableiste unten + Bottom-Sheet).
+- Navigation: Desktop `SideNav` (Symbolleiste links, klappt beim Drüberfahren über den Inhalt auf, feststellbar per Cookie `hub.sidebar`), Handy `MobileNav` (Tableiste unten + Bottom-Sheet). Einträge für beide in `groups()` (`MainNav.tsx`).
 
 ## Bedien-Bausteine (Paket B, Dez. 2026)
 - Spielerprofil `/players/[id]` hat Reiter per `?tab=` (`uebersicht`, `gesundheit`, `leistung`, `gespraeche`, `verlauf`). `?neu=gespraech|abwesenheit|verletzung|test` öffnet das passende Formular direkt (Prop `defaultOpen`).

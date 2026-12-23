@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers'
-import { THEME_COOKIE } from '@/lib/theme'
+import { SIDEBAR_COOKIE, THEME_COOKIE } from '@/lib/theme'
 import { ResetTeamSelection } from '@/components/ResetTeamSelection'
 import './globals.css'
 import type { Metadata, Viewport } from 'next'
@@ -7,7 +7,8 @@ import Link from 'next/link'
 import { getTeams, getSelectedTeamId } from '@/lib/team'
 import { teamLabel } from '@/lib/labels'
 import { TeamSwitcher } from '@/components/TeamSwitcher'
-import { MainNav, MobileNav, AreaStripe } from '@/components/MainNav'
+import { MobileNav, AreaStripe } from '@/components/MainNav'
+import { SideNav } from '@/components/SideNav'
 import { CommandPalette } from '@/components/CommandPalette'
 import { PushSetup } from '@/components/PushSetup'
 import { BirthdayBanner } from '@/components/BirthdayBanner'
@@ -37,6 +38,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const session = getSession()
   const t = cookies().get(THEME_COOKIE)?.value
   const theme = t === 'dark' || t === 'system' ? t : 'light'
+  const pinned = !!session && cookies().get(SIDEBAR_COOKIE)?.value === 'pinned'
   const hiddenHrefs = await hiddenNavHrefs()
   const allTeams = await getTeams()
   const teams = allTeams.filter((t) => !t.archived)
@@ -47,16 +49,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     : `Alle Mannschaften · ${teams.filter((t) => t.kind === 'PLAYERS').length}`
 
   return (
-    <html lang="de" data-theme={theme}>
-      <body>
+    <html lang="de" data-theme={theme} data-sidebar={pinned ? 'pinned' : undefined}>
+      <body className={session ? 'with-sidebar' : undefined}>
+        {session && (
+          <SideNav isAdmin={isAdmin(session)} userName={session.name} hiddenHrefs={hiddenHrefs} initialPinned={pinned} />
+        )}
         {session && selectedId && !selected && <ResetTeamSelection />}
         <header className="no-print sticky top-0 z-40 border-b border-border-tertiary bg-bg-primary/85 backdrop-blur-lg">
           <div className="max-w-7xl mx-auto px-4 h-14 md:h-16 flex items-center gap-3">
-            <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0 shrink-0">
+            <Link href="/dashboard" className={`flex items-center gap-2.5 min-w-0 shrink-0 ${session ? 'lg:hidden' : ''}`}>
               <div className="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-accent to-[#9C4A31] text-white flex items-center justify-center font-semibold shadow-sm">
                 H
               </div>
-              <div className="min-w-0 hidden sm:block lg:hidden">
+              <div className="min-w-0 hidden sm:block">
                 <div className="text-sm font-semibold leading-tight truncate">Hockey Hub</div>
                 <div className="text-[11px] text-ink-tertiary truncate max-w-[220px]">{subtitle}</div>
               </div>
@@ -66,10 +71,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <div className="min-w-0 flex-1 lg:max-w-64">
                   <TeamSwitcher teams={teams} current={selectedId ?? 'ALL'} />
                 </div>
-                <div className="hidden lg:flex shrink-0 ml-auto">
-                  <MainNav isAdmin={isAdmin(session)} userName={session?.name ?? null} hiddenHrefs={hiddenHrefs} />
-                </div>
-                <div className="shrink-0">
+                <div className="shrink-0 ml-auto">
                   <CommandPalette isAdmin={isAdmin(session)} hiddenHrefs={hiddenHrefs} />
                 </div>
               </>
